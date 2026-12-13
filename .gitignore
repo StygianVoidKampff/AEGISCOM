@@ -1,0 +1,24 @@
+# Local reference books stay out of the public repository.
+/docs/*.pdf
+node_modules/
+dist/
+test-results/
+playwright-report/
+.check/
+AEGISCOM.html
+
+# Local artwork originals. The app uses WebP.
+/src/base.png
+/src/command.png
+/src/cutaway.png
+/src/damaged.png
+/src/reserve.png
+
+# Local settings, keys, and exported campaign backups
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*.pfx
+*-????-??-??*.json
