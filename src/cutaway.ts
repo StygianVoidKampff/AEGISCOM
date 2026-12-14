@@ -45,7 +45,10 @@ export function wingStyle(index: number, level: number) {
   const [start, reach] = reveals[index][Math.max(0, level - 1)];
   return [
     "--x:" + (index % 2) * 100 + "%",
-    "--y:" + -top * 0.75 + "cqw",
+    // Background percentages use the difference between room and image size.
+    // Match the entire deck even when fullscreen changes its aspect ratio.
+    "--y:" + (100 * top) / (100 - height) + "%",
+    "--art-height:" + 10000 / height + "%",
     "--deck:" + top + "%",
     "--deck-height:" + height + "%",
     "--stack:" + (3 - deck),

@@ -220,7 +220,7 @@ main.wrap {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  background-size: 100cqw 75cqw;
+  background-size: 100cqw var(--art-height);
   background-position: var(--x) var(--y);
   mask-image:
     linear-gradient(
@@ -784,11 +784,12 @@ a {
 footer {
   flex-wrap: wrap;
 }
+body:has(.fullscreen) {
+  overflow: hidden;
+}
 .fullscreen {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
   background: #03090e;
 }
 .fullscreen header,
@@ -796,13 +797,105 @@ footer {
   display: none;
 }
 .fullscreen main.wrap {
-  width: min(100%, calc(100dvh / 1.035));
+  width: 100%;
+  height: 100%;
   max-width: none;
   padding: 0;
 }
 .fullscreen .station {
+  position: relative;
+  height: 100%;
+  container-type: size;
   border-radius: 0;
   box-shadow: none;
+}
+/* Overlap the deck's feathered edge with the top of the division art. */
+.fullscreen .commandDeck,
+.fullscreen .rooms {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  aspect-ratio: auto;
+}
+.fullscreen .commandDeck {
+  top: 0;
+  height: 32.2%;
+  margin: 0;
+}
+.fullscreen .rooms {
+  bottom: 0;
+  height: 72.5%;
+}
+.fullscreen .core {
+  max-width: 17cqh;
+}
+.fullscreen .lineup .portrait {
+  max-width: 9cqh;
+}
+@media (max-aspect-ratio: 2/3) {
+  .fullscreen .lineup {
+    top: 22%;
+    height: 62%;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 4px;
+  }
+  .fullscreen .lineup .portrait {
+    width: 44%;
+    max-width: 8cqh;
+  }
+  .fullscreen .station .core {
+    width: 21cqw;
+    top: 24%;
+  }
+}
+@media (max-height: 600px) {
+  .fullscreen .plate {
+    font-size: 13px;
+    padding: 2px 5px;
+  }
+  .fullscreen .projection {
+    font-size: clamp(10px, 3.2cqh, 16px);
+    padding: 2px;
+    top: 58%;
+    left: 41%;
+    width: 62%;
+  }
+  .fullscreen .cabinet span,
+  .fullscreen .plate svg {
+    display: none;
+  }
+  .fullscreen .cabinet svg {
+    width: 24px;
+  }
+  .fullscreen .caption {
+    padding: 3px 6px;
+    gap: 1px 6px;
+    bottom: 15%;
+  }
+  .fullscreen .caption strong {
+    font-size: 14px;
+  }
+  .fullscreen .benefit {
+    font-size: 10px;
+  }
+}
+@media (max-height: 430px) {
+  .fullscreen .room:nth-child(n + 5) .caption {
+    bottom: 21%;
+  }
+  .fullscreen .projection {
+    left: 36%;
+    width: 54%;
+    top: 56%;
+  }
+  .fullscreen .cabinet {
+    top: 71%;
+  }
+  .fullscreen .screenControls button {
+    min-height: 34px;
+    padding: 6px;
+  }
 }
 .fullscreen [role="alert"] {
   position: fixed;

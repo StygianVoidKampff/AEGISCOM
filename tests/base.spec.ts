@@ -128,6 +128,53 @@ test("screen sizes", async ({ page }) => {
   }
 });
 
+test("fullscreen fills the viewport through phone and tablet rotation", async ({
+  page,
+}) => {
+  // Exercise the in-tab fallback on devices without native fullscreen.
+  await page.evaluate(() => {
+    Object.defineProperty(document.documentElement, "requestFullscreen", {
+      value: undefined,
+    });
+  });
+  await page.getByRole("button", { name: "Enter fullscreen" }).click();
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [568, 320],
+    [768, 1024],
+    [1024, 768],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".station")).toBeVisible();
+    expect(await page.locator(".station").boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width,
+      height,
+    });
+    const rooms = await page.locator(".rooms").boundingBox();
+    expect(rooms!.y + rooms!.height).toBeCloseTo(height, 0);
+    expect(rooms!.width).toBe(width);
+    await expect(page.locator(".core")).toBeInViewport({ ratio: 0.99 });
+    await expect(page.locator(".caption").last()).toBeInViewport({
+      ratio: 0.99,
+    });
+    for (const selector of [
+      ".cabinet",
+      ".core",
+      ".upper",
+      ".room",
+      ".visibility",
+      ".screenControls button:last-child",
+    ]) {
+      await page.locator(selector).first().click({ trial: true });
+    }
+  }
+  await page.getByRole("button", { name: "Exit fullscreen" }).click();
+  await expect(page.locator("header")).toBeVisible();
+});
 test("portable file works offline with embedded room artwork", async ({
   page,
   context,
