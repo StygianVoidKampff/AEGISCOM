@@ -1,18 +1,28 @@
 <script lang="ts">
   import { roman } from "./base";
+  import type { BaseIdentity } from "./storage";
   let {
+    identity,
     level,
     limit,
     activate,
-  }: { level: number; limit: number; activate: () => void } = $props();
+  }: {
+    identity: BaseIdentity;
+    level: number;
+    limit: number;
+    activate: () => void;
+  } = $props();
+  let plate = $derived(identity.designation || identity.name);
   const clamps = [0, 90, 180, 270];
 </script>
 
 <button
   class="core"
+  class:named={!!plate}
   aria-label={"Base core, HQ level " + roman[level]}
   aria-haspopup="dialog"
-  title="Base core · Campaigns, configuration and HQ level"
+  title={identity.name || "Base core · Campaigns, configuration and HQ level"}
+  aria-describedby={plate ? "basePlate" : undefined}
   onclick={activate}
 >
   <svg viewBox="-80 -80 160 160" aria-hidden="true">
@@ -138,9 +148,48 @@
       <text y="27" font-size="43">{roman[level]}</text>
     </g>
   </svg>
+  {#if plate}<span id="basePlate" class="designation">{plate}</span>{/if}
 </button>
 
 <style>
+  .core.named {
+    top: clamp(4px, 1cqw, 12px);
+    transform: translateX(-50%);
+    flex-direction: column;
+    gap: 0;
+    aspect-ratio: auto;
+  }
+  .core.named svg {
+    height: auto;
+  }
+  :global(.fullscreen) .core.named {
+    top: 1cqh;
+  }
+  :global(.fullscreen) .designation {
+    font-size: clamp(12px, min(2.2cqw, 4cqh), 22px);
+  }
+  .designation {
+    order: -1;
+    z-index: 1;
+    padding: 2px 8px;
+    min-width: 110%;
+    max-width: 27cqw;
+    width: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border: 1px solid #58c7d8;
+    border-radius: 3px;
+    color: #b8fbff;
+    background: linear-gradient(#103442, #03101b);
+    box-shadow:
+      0 2px 5px #000,
+      inset 0 0 6px #62e5ef30;
+    text-shadow: 0 0 6px #40dbff99;
+    font: 600 clamp(12px, 2.2cqw, 22px) var(--display);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
   .core {
     position: absolute;
     left: 50%;

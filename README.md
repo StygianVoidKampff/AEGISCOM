@@ -36,6 +36,10 @@ The home page shows one continuous cutaway. Select a division to show controls d
 
 ## Command deck
 
+Under **Base core → Configure base**, enter an optional base name and short designation, such as *Joint Xethan Elimination Command* and **JXEC**. The designation appears above the HQ core. If you leave it blank, the plate shows the base name instead. Open the core to see the full name.
+
+All campaigns in this browser on this site share the same base identity. Campaign exports and imports leave it unchanged. Expansion choices, notes and progress stay with each campaign.
+
 Select the illuminated **Base core** at the top of the lift to switch campaigns, configure the base or set your HQ level. The core displays the current HQ tier even with labels hidden. The outer ring lights clockwise from 12 o’clock, one segment per HQ level. The core game uses thirds and World Killer uses quarters. Electrical arcs respect reduced motion settings.
 
 Use the expand button in the header to enter fullscreen. The top-right eye toggles room labels beside the exit button. If the browser blocks native fullscreen, the same layout works inside the tab. In normal view, open **Base log** and choose **Undo last change** repeatedly to work backward through the campaign. There is no fixed step limit for new changes. Earlier entries without saved values remain view-only. Room Undo still affects only one room. Open **Base core** in either view to access **Campaign notes** or **Export save**. Active benefits appear on the room labels.

@@ -820,6 +820,27 @@ a {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.baseTitle {
+  color: var(--cyan);
+  overflow-wrap: anywhere;
+}
+.baseFields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px;
+  gap: 10px;
+}
+.baseFields label {
+  margin: 0;
+}
+.baseFields + p {
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 480px) {
+  .baseFields {
+    grid-template-columns: 1fr;
+  }
+}
 .setupHint {
   position: absolute;
   top: 54%;
@@ -1044,6 +1065,8 @@ body:has(.fullscreen) {
   }
   .fullscreen .station .core {
     width: 21cqw;
+  }
+  .fullscreen .station .core:not(.named) {
     top: 24%;
   }
 }

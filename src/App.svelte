@@ -53,6 +53,8 @@
     persist,
     removeCampaign,
     remember,
+    saveIdentity,
+    type BaseIdentity,
     loadCampaigns,
     SaveConflict,
     storageMessage,
@@ -83,9 +85,23 @@
   let {
     initial,
   }: {
-    initial: { saves: Campaign[]; last: string | null; blocked?: string };
+    initial: {
+      saves: Campaign[];
+      last: string | null;
+      blocked?: string;
+      identity?: BaseIdentity;
+    };
   } = $props();
   const startup = untrack(() => initial);
+  let identity = $state.raw<BaseIdentity>(
+    startup.identity ?? { name: "", designation: "" },
+  );
+  let baseName = $state(""),
+    designation = $state("");
+  let editingIdentity: BaseIdentity;
+  let baseTitle = $derived(
+    [identity.designation, identity.name].filter(Boolean).join(" · "),
+  );
   let saves: Campaign[] = $state.raw(startup.saves);
   const chosen =
     startup.saves.find((s) => s.id === startup.last) ??
@@ -149,6 +165,10 @@
     "Save changed elsewhere. Export this copy before reloading.";
   if (channel && !startup.blocked)
     channel.onmessage = async (event) => {
+      if (event.data?.identity) {
+        identity = event.data.identity;
+        return;
+      }
       if (event.data === c.id) error = conflictError;
       try {
         saves = await loadCampaigns();
@@ -217,6 +237,9 @@
 
   function setSection(section: CoreSection) {
     coreSection = section;
+    editingIdentity = identity;
+    baseName = identity.name;
+    designation = identity.designation;
     notice = "";
     custom = "";
     title = section === "new" ? "" : c.name;
@@ -344,7 +367,7 @@
     if (!name || name === c.name) return;
     commit("Campaign renamed to " + name, (s) => (s.name = name));
   }
-  function configure() {
+  async function configure() {
     if (coreSection === "new" && !title.trim()) return;
     if (custom.trim() && !packs.includes(custom.trim()))
       packs = [...packs, custom.trim()];
@@ -366,6 +389,28 @@
       )
     )
       return;
+    const next = { name: baseName.trim(), designation: designation.trim() };
+    if (
+      next.name !== editingIdentity.name ||
+      next.designation !== editingIdentity.designation
+    ) {
+      const current = openCount;
+      try {
+        await saveIdentity(next);
+        identity = next;
+        channel?.postMessage({ identity: next });
+      } catch {
+        notice =
+          "The base name could not be saved. Check browser storage and try again.";
+        return;
+      }
+      if (!dialog.open || openCount !== current || coreSection !== "settings")
+        return;
+    }
+    if (packs.length === c.packs.length && !removed.length) {
+      dialog.close();
+      return;
+    }
     commit("Base settings updated", (s) => {
       s.packs = [...packs];
     });
@@ -466,6 +511,7 @@
     <div class="station">
       <section class="commandDeck" aria-label="Command deck">
         <BaseCore
+          {identity}
           level={Math.min(c.hq, limit)}
           {limit}
           activate={() => open("Base core")}
@@ -836,6 +882,7 @@
   {:else if panel === "Base core"}
     {@const choosing = coreSection === "campaigns" || coreSection === "rename"}
     {@const configuring = coreSection === "settings" || coreSection === "new"}
+    {#if baseTitle}<h3 class="baseTitle">{baseTitle}</h3>{/if}
     <button
       class="item"
       aria-label="Select campaign"
@@ -923,7 +970,31 @@
       <div class="corePanel">
         {#if coreSection === "new"}
           <h3>New campaign</h3>
-          <label>Campaign name<input maxlength="64" bind:value={title} /></label>
+          <label>
+            Campaign name<input maxlength="64" bind:value={title} />
+          </label>
+        {:else}
+          <div class="baseFields">
+            <label>
+              Base name<input
+                maxlength="80"
+                placeholder="Joint Xethan Elimination Command"
+                bind:value={baseName}
+              />
+            </label>
+            <label>
+              Designation<input
+                maxlength="10"
+                placeholder="JXEC"
+                bind:value={designation}
+              />
+            </label>
+          </div>
+          <p>
+            Shared by all campaigns in this browser. The designation appears
+            above HQ.
+          </p>
+          {#if notice}<p role="alert">{notice}</p>{/if}
         {/if}
         <h3>Expansions</h3>
         {#each [...new Set( ["World Killer", "Operative Pack", "Nemesis", ...c.packs, ...packs] )] as p}
@@ -966,8 +1037,7 @@
         maxlength="10000"
         placeholder="Add notes for your next session…"
         bind:value={notes}
-        onblur={saveNotes}
-      ></textarea>
+        onblur={saveNotes}></textarea>
     </label>
     <button class="item" onclick={exportFile}>
       <Download size={18} /><span class="grow coreChoice">Export save</span>

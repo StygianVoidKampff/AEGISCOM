@@ -2,6 +2,7 @@ import { prefix, readAll, schema, type Campaign } from "./base";
 
 const campaigns = "campaigns";
 const settings = "settings";
+export type BaseIdentity = { name: string; designation: string };
 let db: IDBDatabase;
 export class SaveConflict extends Error {}
 class UpgradeBlocked extends Error {}
@@ -97,11 +98,19 @@ export async function initialize() {
     };
   }
   const last = tx.objectStore(settings).get("last");
+  const base = tx.objectStore(settings).get("baseIdentity");
   await finished(tx);
   return {
     saves: await loadCampaigns(),
     last: last.result ?? legacyLast,
+    identity: base.result as BaseIdentity | undefined,
   };
+}
+export async function saveIdentity(identity: BaseIdentity) {
+  const tx = db.transaction(settings, "readwrite");
+  tx.objectStore(settings).put(identity, "baseIdentity");
+  tx.commit?.();
+  await finished(tx);
 }
 export async function remember(id: string) {
   const tx = db.transaction(settings, "readwrite");

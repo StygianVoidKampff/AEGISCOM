@@ -120,3 +120,44 @@ test("deletion requires both confirmations, respects cancellation and survives r
   await expect(button(page, original.name)).toHaveCount(0);
   await expect(button(page, "Campaign 01")).toBeVisible();
 });
+
+test("base identity is shared across campaigns and excluded from backups", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./");
+  const click = (name: string) => button(page, name).click();
+  const core = "Base core, HQ level I";
+  const full = "Joint Xethan Elimination Command";
+  await click("Configure your base");
+  await page.getByLabel("Base name").fill(full);
+  await page.getByLabel("Designation").fill("JXEC");
+  await click("Save settings");
+  await expect(page.locator(".designation")).toHaveText("JXEC");
+  await manage(page);
+  await click("New campaign");
+  await page.getByLabel("Campaign name").fill("Vigil");
+  await click("Create campaign");
+  await expect(page.locator(".upper .plate").first()).toHaveText("Vigil");
+  await page.reload();
+  await expect(page.locator(".designation")).toHaveText("JXEC");
+  await click(core);
+  await expect(page.locator(".baseTitle")).toContainText(full);
+  const download = page.waitForEvent("download");
+  await click("Export save");
+  const stream = await (await download).createReadStream();
+  let json = "";
+  for await (const chunk of stream) json += chunk;
+  expect(JSON.parse(json).name).toBe("Vigil");
+  expect(json).not.toContain("JXEC");
+  expect(json).not.toContain(full);
+  await click("Select campaign");
+  await click("Campaign 01");
+  await click(core);
+  await click("Configure base");
+  await expect(page.getByLabel("Base name")).toHaveValue(full);
+  await page.getByLabel("Base name").clear();
+  await page.getByLabel("Designation").clear();
+  await click("Save settings");
+  await expect(page.locator(".designation")).toHaveCount(0);
+});
