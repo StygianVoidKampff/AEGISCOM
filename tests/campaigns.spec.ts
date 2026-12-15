@@ -8,6 +8,52 @@ async function manage(page: Page) {
   await button(page, "Select campaign").click();
 }
 
+test("first launch points to inline setup and returning campaigns skip the tip", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./");
+  const tip = button(page, "Configure your base");
+  await tip.click();
+  const core = page.getByRole("dialog", { name: "Base core" });
+  await expect(core).toBeVisible();
+  await expect(tip).toHaveCount(0);
+  await expect(button(page, "Configure base")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  await expect(page.getByLabel("Campaign name")).toHaveCount(0);
+  await expect(button(page, "Delete campaign")).toHaveCount(0);
+  await page.getByLabel(/World Killer/).check();
+  await button(page, "Save settings").click();
+  await expect(core).toBeHidden();
+  await page.reload();
+  await manage(page);
+  await expect(tip).toHaveCount(0);
+  await expect(core).toBeVisible();
+  await expect(button(page, "Campaign 01")).toBeVisible();
+  await button(page, "Configure base").click();
+  await expect(core).toBeVisible();
+  await expect(button(page, "Select campaign")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(page.getByLabel(/World Killer/)).toBeChecked();
+  await expect(button(page, "Level IV")).toBeVisible();
+});
+
+test("the setup tip can be dismissed without opening a dialog", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await button(page, "Dismiss setup tip").click();
+  await expect(page.locator("dialog")).toBeHidden();
+  await expect(page.locator(".setupHint")).toHaveCount(0);
+  await page.reload();
+  await expect(button(page, "Base core, HQ level I")).toBeVisible();
+  await expect(page.locator(".setupHint")).toHaveCount(0);
+});
+
 test("import preserves a free name and rename persists without replacing an existing campaign", async ({
   page,
 }) => {
@@ -52,7 +98,7 @@ test("deletion requires both confirmations, respects cancellation and survives r
   await page.goto("./");
   const click = (name: string) => button(page, name).click();
   await click("Base core, HQ level I");
-  await click("Configure base");
+  await click("Select campaign");
   await click("Delete campaign");
   await expect(button(page, "Export backup")).toBeVisible();
   await click("Cancel");

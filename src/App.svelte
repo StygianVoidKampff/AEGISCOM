@@ -113,6 +113,7 @@
   let trigger: HTMLButtonElement | undefined;
   let controls = $state<HTMLDivElement>();
   async function selectRoom(j: number, button: HTMLButtonElement) {
+    showSetup = false;
     clearTimeout(portraitTimer);
     trigger = button;
     selected = selected === j ? -1 : j;
@@ -161,7 +162,10 @@
     pending++;
     try {
       await persist(snapshot, previous);
-      saves = [...saves.filter((s) => s.id !== snapshot.id), snapshot];
+      // Keep campaign buttons in place when leaving the notes field triggers a save.
+      saves = saves.some((s) => s.id === snapshot.id)
+        ? saves.map((s) => (s.id === snapshot.id ? snapshot : s))
+        : [...saves, snapshot];
       channel?.postMessage(snapshot.id);
     } catch (reason) {
       error =
@@ -207,28 +211,43 @@
       },
     );
   }
-  function open(key: string) {
+  type CoreSection = "" | "campaigns" | "settings" | "new" | "rename";
+  let coreSection = $state<CoreSection>("");
+  let showSetup = $state(!startup.blocked && startup.saves.length === 0);
+
+  function setSection(section: CoreSection) {
+    coreSection = section;
+    notice = "";
+    custom = "";
+    title = section === "new" ? "" : c.name;
+    packs = section === "new" ? [] : [...c.packs];
+  }
+
+  function open(key: string, section: CoreSection = "") {
     clearTimeout(portraitTimer);
     openCount++;
     panel = key;
     confirmation = "";
     selected = -1;
-    notice = "";
-    custom = "";
-    title = key === "New campaign" ? "" : c.name;
-    packs = key === "New campaign" ? [] : [...c.packs];
-
+    if (key !== "Credits") showSetup = false;
+    setSection(section);
     notes = c.notes;
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
   }
   function switchTo(s: Campaign, isNew = false) {
+    saveNotes();
+    if (s.id === c.id) {
+      dialog.close();
+      return;
+    }
     if (
       error &&
       !confirm("This campaign has unsaved changes. Leave it anyway?")
     )
       return;
     c = $state.snapshot(s);
+    notes = c.notes;
     error = startup.blocked ?? "";
     if (isNew) void save();
     else if (!startup.blocked)
@@ -316,11 +335,20 @@
         "Invalid or unsupported campaign file. Your campaign is unchanged.";
     }
   }
+  function saveNotes() {
+    if (panel === "Base core" && notes !== c.notes)
+      change("Notes updated", (s) => (s.notes = notes));
+  }
+  function renameCampaign() {
+    const name = title.trim();
+    if (!name || name === c.name) return;
+    commit("Campaign renamed to " + name, (s) => (s.name = name));
+  }
   function configure() {
-    if (!title.trim()) return;
+    if (coreSection === "new" && !title.trim()) return;
     if (custom.trim() && !packs.includes(custom.trim()))
       packs = [...packs, custom.trim()];
-    if (panel === "New campaign") {
+    if (coreSection === "new") {
       switchTo({ ...fresh(title.trim()), packs }, true);
       return;
     }
@@ -338,15 +366,9 @@
       )
     )
       return;
-    commit(
-      title.trim() !== c.name
-        ? "Campaign renamed to " + title.trim()
-        : "Base settings updated",
-      (s) => {
-        s.name = title.trim();
-        s.packs = [...packs];
-      },
-    );
+    commit("Base settings updated", (s) => {
+      s.packs = [...packs];
+    });
   }
   function date(n: number) {
     return new Date(n).toLocaleString(undefined, {
@@ -362,6 +384,9 @@
   onfullscreenchange={() => (fullscreen = !!document.fullscreenElement)}
 />
 <svelte:window
+  onpagehide={() => {
+    if (dialog.open) saveNotes();
+  }}
   onpointerdown={(e) => {
     if (
       selected >= 0 &&
@@ -496,6 +521,23 @@
         >
           <Archive size={17} />{#if labels}<span>History</span>{/if}
         </button>
+        {#if showSetup}
+          <div class="setupHint">
+            <button
+              aria-haspopup="dialog"
+              aria-label="Configure your base"
+              onclick={() => open("Base core", "settings")}
+            >
+              <span>Configure your base</span><span>Set up HQ</span>
+            </button>
+            <button
+              aria-label="Dismiss setup tip"
+              onclick={() => (showSetup = false)}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        {/if}
       </section>
       <section
         class="rooms art"
@@ -774,6 +816,7 @@
   aria-labelledby="dialogTitle"
   oncancel={(e) => {
     if (deleting) e.preventDefault();
+    else saveNotes();
   }}
 >
   <div class="row">
@@ -791,34 +834,141 @@
   {:else if panel === "Credits"}
     <Credits />
   {:else if panel === "Base core"}
+    {@const choosing = coreSection === "campaigns" || coreSection === "rename"}
+    {@const configuring = coreSection === "settings" || coreSection === "new"}
     <button
       class="item"
       aria-label="Select campaign"
-      onclick={() => open("Campaigns")}
+      aria-expanded={choosing}
+      onclick={() => setSection(choosing ? "" : "campaigns")}
     >
       <Users size={18} /><span class="grow coreChoice">
         Select campaign<em>{c.name}{c.archived ? " · Archived" : ""}</em>
       </span><ChevronDown size={17} />
     </button>
+    {#if choosing}
+      <div class="corePanel">
+        {#if coreSection === "campaigns"}
+          <p>
+            Campaigns are saved in this browser. Export a backup before
+            switching devices or clearing site data.
+          </p>
+          {#each [...saves].sort((a, b) => Number(a.archived) - Number(b.archived)) as s}
+            <button class="item" onclick={() => switchTo(s)}>
+              {s.name}
+              {s.archived ? " · Archived" : ""}{#if s.id === c.id}<Check
+                  size={16}
+                />{/if}
+            </button>
+          {/each}
+          <div class="actions">
+            <button class="primary" onclick={() => setSection("new")}>
+              <Plus size={16} />New campaign
+            </button>
+            <button onclick={() => setSection("rename")}>
+              <Pencil size={16} />Rename campaign
+            </button>
+            <button
+              onclick={() =>
+                commit(
+                  c.archived ? "Campaign restored" : "Campaign archived",
+                  (s) => (s.archived = !s.archived),
+                )}
+            >
+              <Archive size={16} />{c.archived ? "Restore" : "Archive"} current
+            </button>
+          </div>
+          <div class="actions">
+            <input
+              hidden
+              type="file"
+              accept=".json"
+              id="file"
+              onchange={(e) => loadFile(e.currentTarget)}
+            /><button onclick={() => document.getElementById("file")?.click()}>
+              <Upload size={16} />Import campaign
+            </button>
+          </div>
+          <div class="actions">{@render deleteButton()}</div>
+          {#if notice}<p role="alert">{notice}</p>{/if}
+        {:else if coreSection === "rename"}
+          <label>
+            Campaign name<input maxlength="64" bind:value={title} />
+          </label>
+          <div class="actions">
+            <button
+              class="primary"
+              disabled={!title.trim() || title.trim() === c.name}
+              onclick={renameCampaign}
+            >
+              Save name
+            </button>
+            <button onclick={() => setSection("campaigns")}>Cancel</button>
+          </div>
+        {/if}
+      </div>
+    {/if}
     <button
       class="item"
       aria-label="Configure base"
-      onclick={() => open("Configure base")}
+      aria-expanded={configuring}
+      onclick={() => setSection(configuring ? "" : "settings")}
     >
       <Settings2 size={18} /><span class="grow coreChoice">
         Configure base
         <em>{["Core game", ...c.packs].join(" + ")}</em>
-      </span>
+      </span><ChevronDown size={17} />
     </button>
-    <button
-      class="item"
-      aria-label="Campaign notes"
-      onclick={() => open("Campaign notes")}
-    >
-      <NotebookPen size={18} /><span class="grow coreChoice">
-        Campaign notes {c.notes ? "•" : ""}
-      </span>
-    </button>
+    {#if configuring}
+      <div class="corePanel">
+        {#if coreSection === "new"}
+          <h3>New campaign</h3>
+          <label>Campaign name<input maxlength="64" bind:value={title} /></label>
+        {/if}
+        <h3>Expansions</h3>
+        {#each [...new Set( ["World Killer", "Operative Pack", "Nemesis", ...c.packs, ...packs] )] as p}
+          <label class="pack">
+            <input type="checkbox" bind:group={packs} value={p} />{p}
+            <em>
+              {p === "World Killer"
+                ? "Enables level IV"
+                : p === "Operative Pack"
+                  ? "Six Operatives"
+                  : "Manual tracking"}
+            </em>
+          </label>
+        {/each}
+        <label>
+          Other expansion or pack<input
+            maxlength="64"
+            placeholder="Add by name"
+            bind:value={custom}
+          />
+        </label>
+        <div class="actions">
+          <button
+            class="primary"
+            disabled={coreSection === "new" && !title.trim()}
+            onclick={configure}
+          >
+            {coreSection === "new" ? "Create campaign" : "Save settings"}
+          </button>
+          {#if coreSection === "new"}
+            <button onclick={() => setSection("campaigns")}>Cancel</button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+    <label>
+      <span class="row"><NotebookPen size={16} />Campaign notes</span>
+      <textarea
+        rows="3"
+        maxlength="10000"
+        placeholder="Add notes for your next session…"
+        bind:value={notes}
+        onblur={saveNotes}
+      ></textarea>
+    </label>
     <button class="item" onclick={exportFile}>
       <Download size={18} /><span class="grow coreChoice">Export save</span>
     </button>
@@ -844,61 +994,6 @@
     <p>
       Remove higher upgrades before lowering HQ. Level IV requires World Killer.
     </p>
-  {:else if panel === "Campaigns"}
-    <p>
-      Campaigns are saved in this browser. Export a backup before switching
-      devices or clearing site data.
-    </p>
-    {#each [...saves].sort((a, b) => Number(a.archived) - Number(b.archived)) as s}
-      <button class="item" onclick={() => switchTo(s)}>
-        {s.name}
-        {s.archived ? " · Archived" : ""}{#if s.id === c.id}<Check
-            size={16}
-          />{/if}
-      </button>
-    {/each}
-    <div class="actions">
-      <button class="primary" onclick={() => open("New campaign")}>
-        <Plus size={16} />New campaign
-      </button>
-      <button onclick={() => open("Rename campaign")}>
-        <Pencil size={16} />Rename campaign
-      </button>
-      <button
-        onclick={() =>
-          commit(
-            c.archived ? "Campaign restored" : "Campaign archived",
-            (s) => (s.archived = !s.archived),
-          )}
-      >
-        <Archive size={16} />{c.archived ? "Restore" : "Archive"} current
-      </button>
-    </div>
-    <div class="actions">
-      <button onclick={exportFile}><Download size={16} />Export</button><input
-        hidden
-        type="file"
-        accept=".json"
-        id="file"
-        onchange={(e) => loadFile(e.currentTarget)}
-      /><button onclick={() => document.getElementById("file")?.click()}>
-        <Upload size={16} />Import campaign
-      </button>
-    </div>
-    <div class="actions">{@render deleteButton()}</div>
-    {#if notice}<p role="alert">{notice}</p>{/if}
-  {:else if panel === "Rename campaign"}
-    <label>Campaign name<input maxlength="64" bind:value={title} /></label>
-    <div class="actions">
-      <button
-        class="primary"
-        disabled={!title.trim() || title.trim() === c.name}
-        onclick={configure}
-      >
-        Save name
-      </button>
-      <button onclick={() => open("Campaigns")}>Cancel</button>
-    </div>
   {:else if panel === "Delete campaign"}
     <p>
       Delete <b>{c.name}</b> from this browser? This removes the base, team, mission
@@ -908,7 +1003,7 @@
       <Download size={16} />Export backup
     </button>
     <div class="actions">
-      <button onclick={() => open("Campaigns")}>Cancel</button>
+      <button onclick={() => open("Base core", "campaigns")}>Cancel</button>
       <button class="danger" onclick={() => open("Confirm deletion")}>
         Continue to confirmation
       </button>
@@ -927,7 +1022,10 @@
       />
     </label>
     <div class="actions">
-      <button disabled={deleting} onclick={() => open("Campaigns")}>
+      <button
+        disabled={deleting}
+        onclick={() => open("Base core", "campaigns")}
+      >
         Cancel
       </button>
       <button
@@ -939,52 +1037,6 @@
       </button>
     </div>
     {#if notice || error}<p role="alert">{notice || error}</p>{/if}
-  {:else if panel === "New campaign" || panel === "Configure base"}
-    <label>Campaign name<input maxlength="64" bind:value={title} /></label>
-    <h3>Expansions</h3>
-    {#each [...new Set( ["World Killer", "Operative Pack", "Nemesis", ...c.packs, ...packs] )] as p}
-      <label class="pack">
-        <input type="checkbox" bind:group={packs} value={p} />{p}
-        <em>
-          {p === "World Killer"
-            ? "Enables level IV"
-            : p === "Operative Pack"
-              ? "Six Operatives"
-              : "Manual tracking"}
-        </em>
-      </label>
-    {/each}
-    <label>
-      Other expansion or pack<input
-        maxlength="64"
-        placeholder="Add by name"
-        bind:value={custom}
-      />
-    </label>
-    <div class="actions">
-      <button class="primary" disabled={!title.trim()} onclick={configure}>
-        {panel === "New campaign" ? "Create campaign" : "Save settings"}
-      </button><button onclick={() => open("Campaigns")}>
-        Manage campaigns
-      </button>
-    </div>
-    {#if panel === "Configure base"}<div class="actions">
-        {@render deleteButton()}
-      </div>{/if}
-  {:else if panel === "Campaign notes"}
-    <label>
-      Campaign notes<textarea rows="8" maxlength="10000" bind:value={notes}
-      ></textarea>
-    </label>
-    <button
-      class="primary"
-      onclick={() =>
-        commit("Notes updated", (s) => {
-          s.notes = notes;
-        })}
-    >
-      Save changes
-    </button>
   {:else if panel === "Base log"}
     {@const boundary = c.log.findIndex((item) => !item.undo)}
     {@const count = boundary < 0 ? c.log.length : boundary}

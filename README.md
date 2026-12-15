@@ -26,7 +26,9 @@ The preview at `http://127.0.0.1:15173/` stores campaigns separately from the st
 
 ## Getting started
 
-Open the generated `AEGISCOM.html` in a current desktop browser. A new base opens immediately. Select **Base core → Configure base** to name it and select packs, then choose a room to record a change. Use **Base core → Select campaign** to create another save or import a backup. Use **Rename campaign** to edit the active name. Imports keep their name unless it already exists in this browser, in which case a numbered copy is created. Export regularly, especially before moving the file or switching to the hosted version. Browser storage for local files varies by browser.
+On your first visit, select **Configure your base** (**Set up HQ** on smaller screens) beneath the glowing HQ core. The tip opens the base settings directly. You can dismiss it with **×** and select the core at any time. **Select campaign** and **Configure base** expand inside the same Base core dialog.
+
+Open the generated `AEGISCOM.html` in a current desktop browser. A new base opens immediately. Select **Base core → Configure base** to select packs, then choose a room to record a change. Use **Base core → Select campaign** to create another save or import a backup. Use **Select campaign → Rename campaign** to edit the active name. Campaign notes are always editable in **Base core** and save when you leave the field. Imports keep their name unless it already exists in this browser, in which case a numbered copy is created. Export regularly, especially before moving the file or switching to the hosted version. Browser storage for local files varies by browser.
 
 The home page shows one continuous cutaway. Select a division to show controls directly over its label. Use the open padlock to unlock a lab, the hammer to build Level I and the double arrows to upgrade. The cracked shield damages the highest intact tier. Expand **Upgrade path** for each stage and its benefits. Select a damaged tier's wrench to spend a mission reward on repairs. Med-Bay and Armory benefits depend on the active room level. Armory stores four cards per level and allows each member to carry one retained card per level. **Undo** reverses the most recent change to that room, including after reloading. Up to 20 changes per room are saved starting with this version. Tap outside or press Escape to dismiss the controls. The eye button hides and restores the labels without changing the campaign. Upgrades reveal equipment, damage can disable it and repairs restore it. A fresh campaign starts with Tactical Command I. The example below shows all six divisions at Level IV with World Killer enabled.
 
@@ -123,7 +125,7 @@ Let multiple players access the same campaign base from their own devices. Decid
 
 ## Deleting a campaign
 
-Select the campaign first. In **Base core**, open **Configure base** or **Select campaign**, then choose **Delete campaign**. Export a backup if needed, continue to confirmation, type the saved name exactly and choose **Delete permanently**. This removes the campaign and its history from this browser. Undo cannot recover it. The app opens another active campaign or starts a fresh one if none remain.
+Select the campaign first. In **Base core**, open **Select campaign**, then choose **Delete campaign**. Export a backup if needed, continue to confirmation, type the saved name exactly and choose **Delete permanently**. This removes the campaign and its history from this browser. Undo cannot recover it. The app opens another active campaign or starts a fresh one if none remain.
 
 ## Hosting and saves
 

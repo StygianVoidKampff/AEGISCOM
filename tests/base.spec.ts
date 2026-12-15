@@ -79,18 +79,17 @@ test("campaigns, notes and backups", async ({ page }) => {
   await page.getByLabel("Campaign name").fill("Bravo");
   await click(/Create campaign/);
   await click(/Base core/);
-  await click(/Campaign notes/);
   await page
     .getByRole("textbox", { name: "Campaign notes" })
     .fill("Check the deck");
-  await click(/Save changes/);
+  await page.keyboard.press("Escape");
   await page.reload();
   await click(/Base core/);
-  await click(/Campaign notes/);
   await expect(page.locator("textarea")).toHaveValue("Check the deck");
   await click(/^Close$/);
   await expect(page.locator("footer")).not.toContainText("Export save");
   await click(/Base core/);
+  await page.getByLabel("Campaign notes").fill("Bring the deck");
   const dl = page.waitForEvent("download");
   await click(/Export save/);
   const path = await (await dl).path();
@@ -98,7 +97,6 @@ test("campaigns, notes and backups", async ({ page }) => {
 
   await click(/Campaign 01/);
   await click(/Base core/);
-  await click(/Campaign notes/);
   await expect(page.locator("textarea")).toHaveValue("");
   await click(/^Close$/);
   await click(/Base core/);
@@ -115,8 +113,7 @@ test("campaigns, notes and backups", async ({ page }) => {
     "Bravo (copy)",
   );
   await click(/Base core/);
-  await click(/Campaign notes/);
-  await expect(page.locator("textarea")).toHaveValue("Check the deck");
+  await expect(page.locator("textarea")).toHaveValue("Bring the deck");
 });
 test("screen sizes", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

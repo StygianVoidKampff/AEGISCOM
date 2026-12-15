@@ -818,6 +818,105 @@ a {
 .coreChoice {
   text-align: left;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.setupHint {
+  position: absolute;
+  top: 54%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  background: #061c28;
+  border: 1px solid var(--cyan);
+  border-radius: 7px;
+  box-shadow: 0 4px 14px #000c, 0 0 14px #62e5ef44;
+}
+.setupHint::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  transform: translateX(-50%) rotate(45deg);
+  width: 11px;
+  height: 11px;
+  background: #061c28;
+  border: solid var(--cyan);
+  border-width: 1px 0 0 1px;
+  pointer-events: none;
+}
+.setupHint button {
+  color: var(--cyan);
+  background: transparent;
+  border: 0;
+  font: 600 clamp(14px, 2cqw, 18px) var(--display);
+  white-space: nowrap;
+  padding: 3px 9px;
+  min-height: clamp(29px, 4.5cqw, 40px);
+}
+.setupHint button + button {
+  border-left: 1px solid #285260;
+  border-radius: 0 6px 6px 0;
+}
+.setupHint button:hover {
+  background: #62e5ef20;
+}
+.setupHint span:last-child {
+  display: none;
+}
+@container (max-width: 500px) {
+  .setupHint span:first-child,
+  .commandDeck:has(.setupHint) .plate svg {
+    display: none;
+  }
+  .setupHint span:last-child {
+    display: inline;
+  }
+  .setupHint button {
+    padding-inline: 6px;
+  }
+  .commandDeck:has(.setupHint) .plate {
+    padding-inline: 4px;
+    max-width: 66%;
+  }
+  .commandDeck:has(.setupHint) .core + .upper .plate {
+    left: 36%;
+  }
+  .commandDeck:has(.setupHint) .upper + .upper .plate {
+    left: 59%;
+  }
+}
+.item[aria-expanded="true"] {
+  color: var(--cyan);
+  border-color: var(--cyan);
+  margin-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+.item[aria-expanded="true"] > svg:last-child {
+  transform: rotate(180deg);
+}
+.corePanel {
+  background: #08141ebb;
+  border: 1px solid #305360;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  margin-bottom: 8px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.corePanel > :first-child {
+  margin-top: 0;
+}
+.corePanel .pack {
+  margin: 8px 0;
+  min-height: 32px;
+}
+.corePanel .actions {
+  gap: 6px;
+  margin-top: 8px;
+}
+.corePanel button {
+  padding: 8px 10px;
 }
 .coreLevel {
   margin-top: 22px;
