@@ -1,10 +1,16 @@
 # AEGISCOM
 
-Working name for an unofficial *Earth Under Siege: Flashpoint* campaign companion. **First playable prototype · 13 December 2026.**
+AEGISCOM is an unofficial, browser-based campaign tracker for *Earth Under Siege: Flashpoint*. It turns the Base Record Sheet into an interactive view of your underground headquarters. As your team builds, upgrades and repairs rooms, the base changes to show what’s operational and which benefits you can use.
+
+Before a session, open the War Room to pick your next mission or a Special Op you’ve discovered. Choose your Operatives and mark each as a Player Character or Squad Member. After the mission, record the date, outcome and newly discovered Special Ops. Next time you play, the mission history and Base Log show where your group left off.
+
+One person can keep the record for the whole table. Campaigns are saved in that browser, with no account required. Export a backup to move a campaign to another device or hand it off to another player.
 
 ## License and credits
 
-The [MIT License](LICENSE) covers AEGISCOM's original software and documentation. Third-party game material, artwork, fonts and dependencies remain subject to their respective owners' terms. See [artwork sources](docs/art-direction.md) for attribution.
+*Earth Under Siege: Flashpoint* and the game material reproduced here, including the [Operative artwork](https://gamefound.com/en/projects/dark-horizon-games/earth-under-siege-flashpoint-reprint-and-nemesis-expansion/updates/6), are © Dark Horizon Games. All rights reserved. AEGISCOM is a fan project unaffiliated with the publisher.
+
+The [MIT License](LICENSE) covers only AEGISCOM’s original software and documentation. Third-party artwork, fonts and dependencies remain subject to their respective owners’ terms. See [artwork sources](docs/art-direction.md) for attribution.
 
 Edit [src/Credits.svelte](src/Credits.svelte) to change the in-app credits.
 
@@ -18,7 +24,7 @@ Open the AEGISCOM folder in VS Code. On a fresh checkout, install Node 24 and ru
 
 The preview at `http://127.0.0.1:15173/` stores campaigns separately from the standalone file and GitHub Pages. Use export and import to bring a campaign into the preview.
 
-## Try the prototype
+## Getting started
 
 Open the generated `AEGISCOM.html` in a current desktop browser. A new base opens immediately. Select **Base core → Configure base** to name it and select packs, then choose a room to record a change. Use **Base core → Select campaign** to create another save or import a backup. Use **Rename campaign** to edit the active name. Imports keep their name unless it already exists in this browser, in which case a numbered copy is created. Export regularly, especially before moving the file or switching to the hosted version. Browser storage for local files varies by browser.
 
@@ -42,8 +48,6 @@ Use the expand button in the header to enter fullscreen. The top-right eye toggl
 Individual upgrade records, automatic mission setup and guided debriefs remain future work.
 
 For development use Node 24, `npm ci` and `npm run dev`. Run `npm run build` to type-check and create both the Pages site and portable HTML. For browser tests run `npx playwright install chromium --only-shell` once, then `npm test` after building. Select GitHub Actions as the repository's Pages source. The workflow publishes the static build on pushes to main or manual dispatch.
-
-**Campaign tracking is the primary workflow.** Open the current campaign to see where the group left off, what the base provides and what changed last session. The Base Record Sheet is the home screen. Keep the selected next mission visible alongside campaign progress.
 
 [Campaign research and page references](docs/campaign-research.md) · [Visual direction and image briefs](docs/art-direction.md)
 
