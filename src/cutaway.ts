@@ -57,8 +57,3 @@ export function wingStyle(index: number, level: number) {
     "--level:" + level,
   ].join(";");
 }
-
-export function detailOffset(index: number) {
-  // Crop out the rocky ceiling in the first deck close-up.
-  return -(decks[Math.floor(index / 2)].top || 6) + "%";
-}

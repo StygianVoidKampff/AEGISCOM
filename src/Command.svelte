@@ -33,10 +33,62 @@
     role = $state(""),
     notes = $state("");
   let mission = $state(untrack(() => campaign.next));
-  let catalog = $derived(
-    [...story, ...special].includes(mission) ? mission : "",
+  function localDay(date: Date) {
+    return [
+      String(date.getFullYear()).padStart(4, "0"),
+      String(date.getMonth() + 1).padStart(2, "0"),
+      String(date.getDate()).padStart(2, "0"),
+    ].join("-");
+  }
+  let playedOn = $state(localDay(new Date()));
+  let validDay = $derived(/^\d{4}-\d{2}-\d{2}$/.test(playedOn));
+  let choosing = $state(untrack(() => !campaign.next));
+  const isOp = (name: string) => /^Special\s+Op\b/i.test(name);
+  const normalize = (name: string) =>
+    name.trim().toLowerCase().replace(/\s+/g, " ");
+  // The journal is the source of truth, so undoing a debrief also undoes its draws.
+  // An active or previously attempted Op in an older save was already known.
+  let known = $derived.by(() => {
+    const found = new Set<string>();
+    for (const attempt of campaign.history) {
+      for (const title of attempt.discoveries) found.add(title);
+      if (isOp(attempt.mission)) found.add(attempt.mission);
+    }
+    if (isOp(campaign.next)) found.add(campaign.next);
+    return found;
+  });
+  let completed = $derived(
+    new Set(
+      campaign.history
+        .filter((a) => a.outcome === "Success")
+        .map((a) => a.mission),
+    ),
   );
-  const isOp = (name: string) => /^Special Op /i.test(name);
+  let choices = $derived(
+    [...known]
+      .filter((title) => !completed.has(title) || title === campaign.next)
+      .sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
+  );
+  let undiscovered = $derived(special.filter((title) => !known.has(title)));
+  let discoveries = $state<string[]>([]);
+  let customOp = $state("");
+  let expansionTitle = $derived("Special Op " + customOp.trim());
+  let canAdd = $derived(
+    !!customOp.trim() &&
+      ![...special, ...known, ...discoveries].some(
+        (t) => normalize(t) === normalize(expansionTitle),
+      ),
+  );
+  let catalog = $derived(
+    [...story, ...choices].includes(mission) ? mission : "",
+  );
+  let blocked = $derived(
+    !catalog &&
+      (isOp(mission.trim()) ||
+        special.some(
+          (title) => normalize(title.split(" · ")[1]) === normalize(mission),
+        )),
+  );
   function conflict(person: Campaign["team"][number]) {
     return (
       team.length >= 4 ||
@@ -68,7 +120,7 @@
   }
   function select() {
     const chosen = mission.trim();
-    if (!chosen) return;
+    if (!chosen || blocked) return;
     commit("Next mission: " + chosen, (s) => {
       if (!isOp(chosen)) s.pendingStory = "";
       else if (s.next && !isOp(s.next)) s.pendingStory = s.next;
@@ -76,13 +128,21 @@
     });
   }
   function record(outcome: "Success" | "Failure") {
-    if (!campaign.next || mission !== campaign.next) return;
+    if (
+      !campaign.next ||
+      mission !== campaign.next ||
+      customOp.trim() ||
+      !validDay
+    )
+      return;
     commit(outcome + " · " + campaign.next, (s) => {
       s.history.unshift({
         mission: s.next,
         outcome,
         at: Date.now(),
+        playedOn,
         notes: notes.trim(),
+        discoveries: [...discoveries],
         team: $state.snapshot(s.team),
       });
       if (outcome === "Success") {
@@ -172,41 +232,129 @@
   >
     Save team
   </button>
-{:else if room === "Ops room"}
+{:else if room === "War Room"}
   <h3><MapPin size={18} />Next mission</h3>
   <label>
     Campaign mission or Special Op
-    <select value={catalog} onchange={(e) => (mission = e.currentTarget.value)}>
+    <select
+      value={choosing ? "choose" : catalog}
+      onchange={(e) => {
+        choosing = false;
+        mission = e.currentTarget.value;
+      }}
+    >
+      {#if choosing}<option value="choose" disabled>
+          Choose a mission
+        </option>{/if}
       <option value="">Custom or expansion mission</option>
       <optgroup label="Campaign">
         {#each story as title}<option value={title}>{title}</option>{/each}
       </optgroup>
-      <optgroup label="Special Ops">
-        {#each special as title}<option value={title}>{title}</option>{/each}
-      </optgroup>
+      {#if choices.length}
+        <optgroup label="Discovered Special Ops">
+          {#each choices as title}<option value={title}>{title}</option>{/each}
+        </optgroup>
+      {/if}
     </select>
   </label>
-  {#if !catalog}<label>
+  <small>
+    {choices.length
+      ? choices.length +
+        " Special Op" +
+        (choices.length === 1 ? "" : "s") +
+        " available"
+      : "Discover Special Ops during debrief to make them available here."}
+  </small>
+  {#if !catalog && !choosing}<label>
       Mission name<input maxlength="120" bind:value={mission} />
     </label>{/if}
   {#if campaign.pendingStory}<p>Story on hold · {campaign.pendingStory}</p>{/if}
   {#if mission !== campaign.next || !campaign.next}
-    <button class="primary" disabled={!mission.trim()} onclick={select}>
+    {#if blocked}<p>
+        Record this Special Op in a mission debrief before selecting it.
+      </p>{/if}
+    <button
+      class="primary"
+      disabled={!mission.trim() || blocked}
+      onclick={select}
+    >
       Select mission
     </button>
   {:else}
     <p>
       {describeTeam(campaign.team) || "No Operatives selected"}
     </p>
+    <h3>Debrief</h3>
+    <label>
+      Mission date<input
+        type="date"
+        required
+        max="9999-12-31"
+        bind:value={playedOn}
+      />
+    </label>
+    <details class="draws">
+      <summary>Special Ops discovered <b>{discoveries.length}</b></summary>
+      <p>
+        Check each card drawn this mission. Save discoveries by recording the
+        outcome.
+      </p>
+      <div class="cards">
+        {#each [...undiscovered, ...discoveries.filter((t) => !special.includes(t))] as title (title)}
+          <label>
+            <input
+              type="checkbox"
+              bind:group={discoveries}
+              value={title}
+            />{title}
+          </label>
+        {:else}<p>All listed Special Ops have been discovered.</p>{/each}
+      </div>
+      <div class="extra">
+        <input
+          type="text"
+          placeholder="Expansion Op name"
+          aria-label="Expansion Op name"
+          maxlength="109"
+          bind:value={customOp}
+        />
+        <button
+          disabled={!canAdd}
+          onclick={() => {
+            discoveries = [...discoveries, expansionTitle];
+            customOp = "";
+          }}
+        >
+          Add
+        </button>
+      </div>
+    </details>
+    {#if discoveries.length}
+      <ul class="found">
+        {#each discoveries as title}<li>{title}</li>{/each}
+      </ul>
+    {/if}
+    {#if customOp.trim()}<small>
+        Add or clear the expansion Op before recording the outcome.
+      </small>{/if}
     <label>
       Debrief notes<textarea rows="2" maxlength="3000" bind:value={notes}
       ></textarea>
     </label>
     <div class="actions">
-      <button class="primary" onclick={() => record("Success")}>
+      <button
+        class="primary"
+        disabled={!!customOp.trim() || !validDay}
+        onclick={() => record("Success")}
+      >
         Record success
       </button>
-      <button onclick={() => record("Failure")}>Record failure</button>
+      <button
+        disabled={!!customOp.trim() || !validDay}
+        onclick={() => record("Failure")}
+      >
+        Record failure
+      </button>
     </div>
   {/if}
 {:else}
@@ -217,10 +365,22 @@
       : "attempts"}
   </p>
   {#each campaign.history as attempt}
+    {@const day = attempt.playedOn ?? localDay(new Date(attempt.at))}
     <div class="entry">
       <b>{attempt.mission}</b>
-      <time>{attempt.outcome} · {new Date(attempt.at).toLocaleString()}</time>
+      <time datetime={day}>
+        {attempt.outcome} · {new Date(day + "T12:00:00").toLocaleDateString(
+          undefined,
+          { dateStyle: "medium" },
+        )}
+      </time>
       <p>{describeTeam(attempt.team)}</p>
+      {#if attempt.discoveries.length}
+        <strong>Special Ops discovered</strong>
+        <ul class="found">
+          {#each attempt.discoveries as title}<li>{title}</li>{/each}
+        </ul>
+      {/if}
       {#if attempt.notes}<div style="white-space:pre-wrap">
           {attempt.notes}
         </div>{/if}
@@ -229,6 +389,72 @@
 {/if}
 
 <style>
+  small {
+    display: block;
+    color: var(--muted);
+    margin: -6px 0 14px;
+  }
+  .draws {
+    border: 1px solid #345466;
+    border-radius: 6px;
+    background: #08141e;
+    padding: 10px 12px;
+    margin: 10px 0;
+  }
+  .draws summary {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .draws b {
+    float: right;
+    color: var(--cyan);
+  }
+  .cards {
+    max-height: min(30dvh, 230px);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .cards label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 0;
+    cursor: pointer;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .cards label:has(:checked),
+  .found {
+    color: var(--cyan);
+  }
+  .cards input {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    accent-color: var(--cyan);
+  }
+  .extra {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-top: 10px;
+  }
+  .extra input {
+    margin: 0;
+    min-width: 0;
+  }
+  .extra button {
+    flex: none;
+  }
+  .found {
+    font-size: 13px;
+    padding-left: 18px;
+    line-height: 1.6;
+  }
+  .entry strong {
+    font-size: 15px;
+  }
   h3 {
     display: flex;
     align-items: center;

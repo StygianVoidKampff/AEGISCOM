@@ -31,6 +31,16 @@ export function effect(i: number, l: number) {
     3 * l + " Weapons Lab Valor tokens",
   ][i];
 }
+export function divisionDetails(i: number) {
+  return [
+    "Choose a Strategy card matching the active level at mission setup.",
+    "Roll a d6 for each wounded participant. On success, remove wounds. On failure or with no wounds, gain Armor instead.",
+    "Each member may carry one retained card per level. Unassigned cards stay at HQ. Starting and Strategy gear are exempt.",
+    "Each tier grants its card and lets each Operative add their Training Room Tactics card.",
+    "Add three matching Valor tokens for each active level.",
+    "Add three matching Valor tokens for each active level.",
+  ][i];
+}
 const level = z.int().min(0).max(4);
 export const operatives = [
   { name: "Kyle Moss", role: "Assassin", art: "kyle" },
@@ -62,35 +72,61 @@ const attempts = z.array(
   z.object({
     mission: z.string().min(1).max(120),
     outcome: z.enum(["Success", "Failure"]),
+    playedOn: z.iso.date().optional(),
     at: z.int().min(0).max(8640000000000000),
     notes: z.string().max(3000),
+    discoveries: z.array(z.string().trim().min(1).max(120)).default([]),
     team,
   }),
 );
-const room = z.object({
+const roomState = z.object({
   built: level,
   open: z.boolean(),
   damage: z.array(z.boolean()).length(4),
 });
+const room = roomState.extend({
+  previous: z.array(roomState).max(20).optional(),
+});
+const fields = z.object({
+  name: z.string().trim().min(1).max(64),
+  packs: z.array(z.string().trim().min(1).max(64)),
+  hq: level.min(1),
+  next: z.string().max(120),
+  team,
+  missionTeams: z.array(
+    z.object({ mission: z.string().min(1).max(120), team }),
+  ),
+  pendingStory: z.string().max(120),
+  notes: z.string().max(10000),
+  archived: z.boolean(),
+});
+// Only changed values belong in each inverse. Never include earlier log entries.
+const inverse = fields
+  .partial()
+  .extend({
+    rooms: z
+      .array(z.object({ index: z.int().min(0).max(5), before: room }))
+      .max(6)
+      .optional(),
+    removeAttempt: z.literal(true).optional(),
+  })
+  .strict();
 export const schema = z
   .object({
+    ...fields.shape,
     version: z.literal(1),
     id: z.uuid(),
-    name: z.string().trim().min(1).max(64),
-    packs: z.array(z.string().trim().min(1).max(64)),
-    hq: level.min(1),
     rooms: z.array(room).length(6),
-    next: z.string().max(120),
     team: team.default([]),
-    missionTeams: z
-      .array(z.object({ mission: z.string().min(1).max(120), team }))
-      .default([]),
+    missionTeams: fields.shape.missionTeams.default([]),
     history: attempts.default([]),
-    pendingStory: z.string().max(120).default(""),
-    notes: z.string().max(10000),
-    archived: z.boolean(),
+    pendingStory: fields.shape.pendingStory.default(""),
     log: z.array(
-      z.object({ at: z.int().min(0).max(8640000000000000), text: z.string() }),
+      z.object({
+        at: z.int().min(0).max(8640000000000000),
+        text: z.string(),
+        undo: inverse.optional(),
+      }),
     ),
     revision: z.uuid(),
   })
@@ -100,6 +136,38 @@ export const schema = z
     ),
   );
 export type Campaign = z.infer<typeof schema>;
+export function recordChange(before: Campaign, after: Campaign, text: string) {
+  const undo: z.infer<typeof inverse> = {};
+  for (const key of fields.keyof().options) {
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+      Object.assign(undo, { [key]: before[key] });
+    }
+  }
+  before.rooms.forEach((room, index) => {
+    if (JSON.stringify(room) !== JSON.stringify(after.rooms[index])) {
+      (undo.rooms ??= []).push({ index, before: room });
+    }
+  });
+  // The only forward change to mission history is prepending a debrief.
+  if (after.history.length > before.history.length) undo.removeAttempt = true;
+  after.log.unshift({ at: Date.now(), text, undo });
+  after.revision = crypto.randomUUID();
+}
+export function undoLatest(campaign: Campaign) {
+  const undo = campaign.log[0]?.undo;
+  if (!undo) return;
+  const { rooms, removeAttempt, ...previous } = undo;
+  const restored = {
+    ...campaign,
+    ...previous,
+    rooms: [...campaign.rooms],
+    log: campaign.log.slice(1),
+    revision: crypto.randomUUID(),
+  };
+  for (const entry of rooms ?? []) restored.rooms[entry.index] = entry.before;
+  if (removeAttempt) restored.history = campaign.history.slice(1);
+  return schema.parse(restored);
+}
 export function switchMission(c: Campaign, next: string) {
   // The active mission owns c.team. Park its lineup when leaving it.
   if (next === c.next) return;

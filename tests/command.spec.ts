@@ -1,4 +1,36 @@
 import { test, expect } from "@playwright/test";
+test("only recorded discoveries appear in the War Room", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("./");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const menu = page.locator("dialog select");
+  const ops = menu.locator('optgroup[label="Discovered Special Ops"] option');
+  await click("War Room");
+  await menu.selectOption("");
+  await page.getByLabel("Mission name").fill("Special Op 1 · Armed Escort");
+  await expect(
+    page.getByRole("button", { name: "Select mission" }),
+  ).toBeDisabled();
+  await click("Close");
+  await click("War Room");
+  await page.locator(".draws summary").click();
+  await page.getByLabel(/Armed Escort/).check();
+  await page.getByLabel("Expansion Op name").fill("Whiteout");
+  await click("Add");
+  await expect(ops).toHaveCount(0);
+  await click("Record success");
+  await page.reload();
+  await click("War Room");
+  await expect(menu).toHaveValue("choose");
+  await expect(ops).toHaveText([
+    "Special Op 1 · Armed Escort",
+    "Special Op Whiteout",
+  ]);
+  await menu.selectOption({ label: "Special Op Whiteout" });
+  await click("Select mission");
+  await expect(page.locator(".projection")).toContainText("Whiteout");
+});
 test("fullscreen team, Ops history, replay and credits", async ({ page }) => {
   await page.goto("./");
   const click = (name: string) =>
@@ -12,39 +44,59 @@ test("fullscreen team, Ops history, replay and credits", async ({ page }) => {
   await page.locator(".person").first().click();
   await click("Save team");
   await expect(page.locator(".lineup .portrait")).toHaveCount(1);
-  await click("Ops room");
+  await click("War Room");
   const missions = page.locator("dialog select");
   await expect(missions).toHaveValue("Mission 1 · Counter-Strike");
-  await expect(missions.locator("option")).toHaveCount(47);
+  await expect(missions.locator("option")).toHaveCount(22);
+  await page.locator(".draws summary").click();
+  await page.getByLabel(/Armed Escort/).check();
+  await page.getByLabel(/Arms Stockpile/).check();
+  await click("Record failure");
+  await click("War Room");
+  await expect(missions.locator("option")).toHaveCount(24);
   await missions.selectOption({ label: "Special Op 1 · Armed Escort" });
   await click("Select mission");
   await expect(page.locator(".projection")).toContainText("Armed Escort");
-  await click("Ops room");
+  await click("War Room");
   await page.getByLabel("Debrief notes").fill("Retry this Op");
   await click("Record failure");
-  await click("Ops room");
+  await click("War Room");
   await expect(missions).toHaveValue("Special Op 1 · Armed Escort");
   await click("Record success");
   await click("Campaign room");
   await page.locator(".person").first().click();
   await click("Save team");
   await click("Mission history");
-  await expect(page.locator("dialog .entry")).toHaveCount(2);
+  await expect(page.locator("dialog .entry")).toHaveCount(3);
+  await expect(page.locator(".entry").last()).toContainText("Arms Stockpile");
   await click("Close");
   await click("Exit fullscreen");
   await page.getByRole("link", { name: "Credits" }).click();
   await expect(
-    page.getByText("*All images are the property of Dark Horizon Games."),
+    page.getByRole("link", { name: "@StygianVoidKampff" }),
+  ).toHaveAttribute("href", "https://github.com/StygianVoidKampff");
+  await expect(
+    page.getByText(/All rights reserved.*Dark Horizon Games.*Operatives art/),
   ).toBeVisible();
+  await page.getByText("AEGISCOM software license (MIT)").click();
+  await expect(page.locator("dialog pre")).toContainText(
+    "Permission is hereby granted",
+  );
   await click("Close");
   await page.reload();
-  await click("Ops room");
+  await click("War Room");
   await expect(missions).toHaveValue("Mission 1 · Counter-Strike");
+  await expect(
+    missions.locator("option").filter({ hasText: "Armed Escort" }),
+  ).toHaveCount(0);
+  await expect(
+    missions.locator("option").filter({ hasText: "Arms Stockpile" }),
+  ).toHaveCount(1);
   await click("Close");
   await click("Mission history");
-  await expect(page.locator("dialog .entry")).toHaveCount(2);
+  await expect(page.locator("dialog .entry")).toHaveCount(3);
   await expect(page.locator("dialog .entry").last()).toContainText("Kyle Moss");
-  await expect(page.locator("dialog .entry").last()).toContainText(
+  await expect(page.locator("dialog .entry").nth(1)).toContainText(
     "Retry this Op",
   );
 });
@@ -157,8 +209,12 @@ test("fullscreen labels and mission lineups preserve roles and attempt snapshots
   const portrait = page.locator(".lineup .portrait").first();
   await portrait.dblclick();
   await expect(portrait).toHaveClass(/squad/);
+  await click("War Room");
+  await page.locator(".draws summary").click();
+  await page.getByLabel(/Armed Escort/).check();
+  await click("Record failure");
   const special = async () => {
-    await click("Ops room");
+    await click("War Room");
     await page
       .locator("dialog select")
       .selectOption({ label: "Special Op 1 · Armed Escort" });
@@ -171,21 +227,26 @@ test("fullscreen labels and mission lineups preserve roles and attempt snapshots
   await page.locator(".person .portrait").nth(1).dblclick();
   await click("Save team");
   await page.reload();
-  await click("Ops room");
+  await click("War Room");
   await click("Record failure");
   await portrait.dblclick();
-  await click("Ops room");
+  await click("War Room");
+  await page
+    .locator("dialog select")
+    .selectOption({ label: "Mission 1 · Counter-Strike" });
+  await click("Select mission");
+  await special();
+  await expect(page.locator(".lineup .squad")).toHaveCount(2);
+  await click("War Room");
   await click("Record success");
   await expect(page.locator(".lineup .portrait")).toHaveCount(1);
   await expect(portrait).toHaveClass(/squad/);
   await click("Mission history");
-  await expect(page.locator(".entry").last()).toContainText(
+  await expect(page.locator(".entry").nth(1)).toContainText(
     "Kyle Moss (Player Character)",
   );
   await expect(page.locator(".entry").first()).toContainText(
     "Kyle Moss (Squad Member)",
   );
   await click("Close");
-  await special();
-  await expect(page.locator(".lineup .squad")).toHaveCount(2);
 });

@@ -1,5 +1,9 @@
 <script lang="ts">
   import {
+    Hammer,
+    ChevronsUp,
+    LockOpen,
+    Wrench,
     Maximize,
     Minimize,
     Users,
@@ -25,25 +29,39 @@
     NotebookPen,
     TriangleAlert,
     Archive,
+    Pencil,
+    Trash2,
     Check,
   } from "@lucide/svelte";
   import {
     names,
     roman,
     effect,
+    divisionDetails,
     cap,
     active,
     warning,
     damageTarget,
     fresh,
     schema,
-    readAll,
-    prefix,
+    recordChange,
+    undoLatest,
     type Campaign,
   } from "./base";
-  import { wingStyle, detailOffset } from "./cutaway";
+  import { tick, untrack, onDestroy } from "svelte";
+  import {
+    persist,
+    removeCampaign,
+    remember,
+    loadCampaigns,
+    SaveConflict,
+    storageMessage,
+  } from "./storage";
+  import { wingStyle } from "./cutaway";
   import Command from "./Command.svelte";
+  import Credits from "./Credits.svelte";
   import BaseCore from "./BaseCore.svelte";
+  import RoomActivity from "./RoomActivity.svelte";
   let fullscreen = $state(false),
     openCount = $state(0);
   async function toggleScreen() {
@@ -62,70 +80,110 @@
   }
   const icons = [Radar, Cross, Package, ScanLine, Orbit, Atom];
   let labels = $state(true);
-  const last = "aegiscom:last";
-  let saves: Campaign[] = $state([]);
-  let c: Campaign = $state(fresh());
+  let {
+    initial,
+  }: {
+    initial: { saves: Campaign[]; last: string | null; blocked?: string };
+  } = $props();
+  const startup = untrack(() => initial);
+  let saves: Campaign[] = $state.raw(startup.saves);
+  const chosen =
+    startup.saves.find((s) => s.id === startup.last) ??
+    startup.saves.find((s) => !s.archived);
+  let c: Campaign = $state(chosen ? structuredClone(chosen) : fresh());
   let error = $state(""),
-    stale = $state(false);
-  let undo: Campaign[] = $state.raw([]);
+    pending = $state(0);
+  const channel =
+    typeof BroadcastChannel !== "undefined"
+      ? new BroadcastChannel("aegiscom:updates")
+      : null;
+  onDestroy(() => channel?.close());
   let dialog: HTMLDialogElement;
+  let deleting = $state(false),
+    confirmation = $state("");
   let panel = $state(""),
-    i = $state(0),
     title = $state(""),
     notes = $state(""),
     custom = $state(""),
     packs: string[] = $state([]),
     notice = $state("");
-  let room = $derived(c.rooms[i]),
-    limit = $derived(cap(c)),
-    tiers = $derived([1, 2, 3, 4].slice(0, limit)),
-    target = $derived(damageTarget(c, i));
-  function save(previous?: string) {
-    try {
-      const key = prefix + c.id,
-        stored = localStorage.getItem(key);
-      if (
-        stale ||
-        (stored && JSON.parse(stored).revision !== previous) ||
-        (!stored && previous && !error)
-      ) {
-        stale = true;
-        error = "Save changed elsewhere. Export this copy before reloading.";
-        return;
-      }
-      localStorage.setItem(key, JSON.stringify(c));
-      localStorage.setItem(last, c.id);
-      saves = readAll();
-      error = "";
-    } catch {
-      error = "Local storage unavailable. Export before leaving.";
+  let limit = $derived(cap(c)),
+    tiers = $derived([1, 2, 3, 4].slice(0, limit));
+  let selected = $state(-1);
+  let trigger: HTMLButtonElement | undefined;
+  let controls = $state<HTMLDivElement>();
+  async function selectRoom(j: number, button: HTMLButtonElement) {
+    clearTimeout(portraitTimer);
+    trigger = button;
+    selected = selected === j ? -1 : j;
+    await tick();
+    if (selected === j) {
+      controls?.focus({ preventScroll: true });
+      controls?.scrollIntoView({ block: "nearest" });
     }
   }
-  try {
-    const initial = readAll();
-    saves = initial;
-    const chosen =
-      initial.find((s) => s.id === localStorage.getItem(last)) ??
-      initial.find((s) => !s.archived);
-    if (chosen) c = structuredClone(chosen);
-    else save();
-  } catch {
-    error = "Storage blocked. Export before leaving.";
+  function dismissRoom() {
+    selected = -1;
+    trigger?.focus({ preventScroll: true });
   }
+  type Room = Campaign["rooms"][number];
+  function editRoom(action: string, apply?: (r: Room) => void) {
+    const j = selected;
+    change(names[j] + " " + action, (s) => {
+      const r = s.rooms[j];
+      if (!apply) {
+        Object.assign(r, r.previous!.pop());
+        return;
+      }
+      const { built, open, damage } = r;
+      r.previous = [
+        ...(r.previous ?? []).slice(-19),
+        { built, open, damage: [...damage] },
+      ];
+      apply(r);
+    });
+    dismissRoom();
+  }
+  const conflictError =
+    "Save changed elsewhere. Export this copy before reloading.";
+  if (channel && !startup.blocked)
+    channel.onmessage = async (event) => {
+      if (event.data === c.id) error = conflictError;
+      try {
+        saves = await loadCampaigns();
+      } catch (reason) {
+        error = storageMessage(reason, true);
+      }
+    };
+  async function save(previous?: string) {
+    if (startup.blocked || error) return;
+    const snapshot = $state.snapshot(c);
+    pending++;
+    try {
+      await persist(snapshot, previous);
+      saves = [...saves.filter((s) => s.id !== snapshot.id), snapshot];
+      channel?.postMessage(snapshot.id);
+    } catch (reason) {
+      error =
+        reason instanceof SaveConflict ? conflictError : storageMessage(reason);
+    } finally {
+      pending--;
+    }
+  }
+  if (startup.blocked) error = startup.blocked;
+  else if (!chosen) void save();
   function change(text: string, update: (s: Campaign) => void) {
     const old = $state.snapshot(c);
-    undo = [...undo.slice(-19), old];
     update(c);
-    c.log.unshift({ at: Date.now(), text });
-    c.revision = crypto.randomUUID();
-    save(old.revision);
+    recordChange(old, c, text);
+    void save(old.revision);
   }
   function revert() {
     const previous = c.revision;
-    c = undo.at(-1)!;
-    undo = undo.slice(0, -1);
-    c.revision = crypto.randomUUID();
-    save(previous);
+    const restored = undoLatest($state.snapshot(c));
+    if (!restored) return;
+    c = restored;
+    void save(previous);
   }
   let portraitTimer: ReturnType<typeof setTimeout> | undefined;
   function campaignClick(event: MouseEvent) {
@@ -149,11 +207,12 @@
       },
     );
   }
-  function open(key: string, index = 0) {
+  function open(key: string) {
     clearTimeout(portraitTimer);
     openCount++;
     panel = key;
-    i = index;
+    confirmation = "";
+    selected = -1;
     notice = "";
     custom = "";
     title = key === "New campaign" ? "" : c.name;
@@ -170,17 +229,10 @@
     )
       return;
     c = $state.snapshot(s);
-    undo = [];
-    stale = false;
-    if (isNew) save();
-    else {
-      try {
-        localStorage.setItem(last, c.id);
-        error = "";
-      } catch {
-        error = "Storage blocked";
-      }
-    }
+    error = startup.blocked ?? "";
+    if (isNew) void save();
+    else if (!startup.blocked)
+      void remember(c.id).catch((reason) => (error = storageMessage(reason)));
     dialog.close();
   }
   function commit(text: string, action: (s: Campaign) => void) {
@@ -200,16 +252,55 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
+  function importName(name: string) {
+    const names = new Set(saves.map((s) => s.name.toLowerCase()));
+    if (!names.has(name.toLowerCase())) return name;
+    for (let n = 1; ; n++) {
+      const suffix = n === 1 ? " (copy)" : " (copy " + n + ")";
+      const candidate = name.slice(0, 64 - suffix.length).trimEnd() + suffix;
+      if (!names.has(candidate.toLowerCase())) return candidate;
+    }
+  }
+  async function deleteCurrent() {
+    if (
+      panel !== "Confirm deletion" ||
+      confirmation !== c.name ||
+      error ||
+      pending ||
+      deleting
+    )
+      return;
+    deleting = true;
+    const id = c.id;
+    const remaining = saves.filter((s) => s.id !== id);
+    const existing = remaining.find((s) => !s.archived);
+    const next = existing ?? fresh();
+    try {
+      await removeCampaign(id, c.revision, next, !existing);
+      saves = existing ? remaining : [...remaining, next];
+      c = structuredClone(next);
+      channel?.postMessage(id);
+      dialog.close();
+    } catch (reason) {
+      notice =
+        reason instanceof SaveConflict
+          ? conflictError
+          : "Deletion failed. The campaign was not removed.";
+    } finally {
+      deleting = false;
+    }
+  }
   async function loadFile(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
     try {
       const s = schema.parse(JSON.parse(await file.text()));
+      const importedName = importName(s.name);
       if (
         confirm(
           "Import " +
-            s.name +
+            importedName +
             " as a new campaign? Next mission: " +
             (s.next || "Undecided"),
         )
@@ -217,7 +308,7 @@
         s.id = crypto.randomUUID();
         s.revision = crypto.randomUUID();
         s.archived = false;
-        s.name = s.name.slice(0, 57) + " (copy)";
+        s.name = importedName;
         switchTo(s, true);
       }
     } catch {
@@ -247,10 +338,15 @@
       )
     )
       return;
-    commit("Base settings updated", (s) => {
-      s.name = title.trim();
-      s.packs = [...packs];
-    });
+    commit(
+      title.trim() !== c.name
+        ? "Campaign renamed to " + title.trim()
+        : "Base settings updated",
+      (s) => {
+        s.name = title.trim();
+        s.packs = [...packs];
+      },
+    );
   }
   function date(n: number) {
     return new Date(n).toLocaleString(undefined, {
@@ -266,18 +362,22 @@
   onfullscreenchange={() => (fullscreen = !!document.fullscreenElement)}
 />
 <svelte:window
+  onpointerdown={(e) => {
+    if (
+      selected >= 0 &&
+      e.target instanceof Element &&
+      !e.target.closest(".room,.roomActions")
+    )
+      selected = -1;
+  }}
   onkeydown={(e) => {
+    if (e.key === "Escape" && selected >= 0) {
+      e.preventDefault();
+      dismissRoom();
+      return;
+    }
     if (e.key === "Escape" && !dialog.open && !document.fullscreenElement)
       fullscreen = false;
-  }}
-  onstorage={(e) => {
-    if (e.key === null || e.key === prefix + c.id) {
-      stale = true;
-      error = "Save changed elsewhere. Export this copy before reloading.";
-    }
-    try {
-      saves = readAll();
-    } catch {}
   }}
 />
 {#snippet visibility()}
@@ -321,7 +421,7 @@
       </div>
       <span class="grow"></span>
       {#if !error}<span class="saved">
-          <HardDrive size={15} />Saved locally
+          <HardDrive size={15} />{pending ? "Saving..." : "Saved locally"}
         </span>{/if}
       <button
         aria-label="Base log"
@@ -373,9 +473,9 @@
         </button>
         <button
           class="upper"
-          aria-label="Ops room"
+          aria-label="War Room"
           aria-describedby="missionProjection"
-          onclick={() => open("Ops room")}
+          onclick={() => open("War Room")}
         >
           <span
             id="missionProjection"
@@ -385,7 +485,7 @@
             {c.next || "Select mission"}
           </span>
           {#if labels}<span class="plate">
-              <Map size={16} />Ops room
+              <Map size={16} />War Room
             </span>{/if}
         </button>
         <button
@@ -427,10 +527,14 @@
             }`}
             aria-describedby={level ? "benefit-" + j : undefined}
             style={wingStyle(j, level)}
-            onclick={() => open(name, j)}
+            aria-expanded={selected === j}
+            onclick={(event) => selectRoom(j, event.currentTarget)}
           >
             <span class="wreckage" aria-hidden="true"></span>
             <span class="equipment" aria-hidden="true"></span>
+            {#if level}
+              <RoomActivity room={j} {level} />
+            {/if}
             {#if !labels}
               <span class="conduit" aria-hidden="true">
                 {#each tiers as n}
@@ -464,6 +568,183 @@
             </span>
           </button>
         {/each}
+        {#if selected >= 0}
+          {@const r = c.rooms[selected]}
+          {@const next = r.built + 1}
+          {@const blocked = r.open ? warning(c, selected) : ""}
+          {@const target = damageTarget(c, selected)}
+          {@const repairs = tiers.filter((n) => r.damage[n - 1])}
+          {@const lastState = r.previous?.at(-1)}
+          {@const current = active(c, selected)}
+          {@const upgrade =
+            next > limit ? "Max level" : next === 1 ? "Build room" : "Upgrade"}
+          {@const damage =
+            target < 0 ? "Fully damaged" : "Damage level " + roman[target + 1]}
+          {#key selected}
+            <div
+              class="roomActions"
+              role="group"
+              tabindex="-1"
+              aria-label={names[selected]}
+              bind:this={controls}
+              class:east={selected % 2 === 1}
+              class:lowest={selected >= 4}
+              style:--floor={selected < 2 ? "35%" : "63%"}
+              onfocusout={(e) => {
+                if (
+                  e.relatedTarget instanceof Node &&
+                  !e.currentTarget.contains(e.relatedTarget) &&
+                  e.relatedTarget !== trigger
+                )
+                  selected = -1;
+              }}
+            >
+              <div class="actionHeading">
+                <strong>{names[selected]}</strong>
+                <span>
+                  {!r.open
+                    ? "Locked"
+                    : r.built
+                      ? "Level " + roman[r.built]
+                      : "Unbuilt"}
+                </span>
+                <button aria-label="Close room controls" onclick={dismissRoom}>
+                  <X size={16} />
+                </button>
+              </div>
+              <div class="choices">
+                {#if !r.open}
+                  <button
+                    class="primary"
+                    aria-label="Unlock"
+                    title="Unlock lab"
+                    onclick={() => editRoom("unlocked", (r) => (r.open = true))}
+                  >
+                    <LockOpen size={19} />
+                  </button>
+                {:else}
+                  <button
+                    class="primary"
+                    disabled={!!blocked}
+                    aria-label={upgrade}
+                    title={blocked ||
+                      upgrade + " \u00b7 " + effect(selected, next)}
+                    onclick={() =>
+                      editRoom("upgraded to " + roman[next], (r) => r.built++)}
+                  >
+                    {#if next === 1}<Hammer size={20} />{:else}<ChevronsUp
+                        size={22}
+                      />{/if}
+                  </button>
+                {/if}
+                <button
+                  class="danger"
+                  aria-label="Damage"
+                  title={damage}
+                  disabled={target < 0}
+                  onclick={() =>
+                    editRoom(
+                      roman[target + 1] + " destroyed",
+                      (r) => (r.damage[target] = true),
+                    )}
+                >
+                  <svg
+                    width="21"
+                    height="21"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M11 2 3 5v6q0 6 7 10l2-7-4-2zM15 3l-3 7 4 2-3 10q8-5 8-11V5z"
+                    />
+                  </svg>
+                </button>
+                <button
+                  aria-label="Undo"
+                  title="Undo last room change"
+                  disabled={!lastState ||
+                    lastState.built > c.hq ||
+                    (!lastState.open && (selected < 4 || lastState.built > 0))}
+                  onclick={() => editRoom("change undone")}
+                >
+                  <Undo2 size={19} />
+                </button>
+              </div>
+              {#if blocked && next <= limit && !repairs.length}<small>
+                  {blocked}
+                </small>{/if}
+              <details
+                class="path"
+                ontoggle={(e) => {
+                  if (e.currentTarget.open)
+                    controls?.scrollIntoView({ block: "nearest" });
+                }}
+              >
+                <summary>
+                  Upgrade path{repairs.length ? " & repairs" : ""}<ChevronDown
+                    size={15}
+                  />
+                </summary>
+                <div class="stages">
+                  {#if selected >= 4}
+                    <div class="stage" class:earned={r.open}>
+                      <LockOpen size={14} /><span>
+                        {r.open ? "Unlocked" : "Unlock with a mission reward"}
+                      </span>
+                    </div>
+                  {/if}
+                  {#each tiers as n}
+                    {@const broken = r.damage[n - 1]}
+                    <div class="stage" class:earned={n <= current} class:broken>
+                      <b>{roman[n]}</b>
+                      <div>
+                        <em>
+                          {broken
+                            ? n <= r.built
+                              ? "Damaged \u00b7 built"
+                              : "Damaged \u00b7 unbuilt"
+                            : n === current
+                              ? "Active"
+                              : n <= current
+                                ? "Built"
+                                : n <= r.built
+                                  ? "Inactive"
+                                  : n > c.hq
+                                    ? "Requires HQ " + roman[n]
+                                    : n === 1
+                                      ? "Build room"
+                                      : "Upgrade"}
+                        </em>
+                        {effect(selected, n)}
+                      </div>
+                      {#if broken}
+                        <button
+                          aria-label={"Repair " + roman[n]}
+                          title="Repair for one mission reward"
+                          onclick={() =>
+                            editRoom(
+                              roman[n] + " repaired",
+                              (r) => (r.damage[n - 1] = false),
+                            )}
+                        >
+                          <Wrench size={16} />
+                        </button>
+                      {/if}
+                    </div>
+                  {/each}
+                  <p>{divisionDetails(selected)}</p>
+                  {#if repairs.length}<p>
+                      Use the wrench to repair a tier for one mission reward.
+                    </p>{/if}
+                </div>
+              </details>
+            </div>
+          {/key}
+        {/if}
       </section>
     </div>
     <footer class="row">
@@ -475,146 +756,40 @@
         }}
       >
         Credits
-      </a><button class="link" onclick={exportFile}>
-        <Download size={16} />Export save
-      </button>
+      </a>
     </footer>
   </main>
 </div>
-<dialog bind:this={dialog} aria-labelledby="dialogTitle">
+{#snippet deleteButton()}
+  <button
+    class="danger"
+    disabled={!!error || !!pending}
+    onclick={() => open("Delete campaign")}
+  >
+    <Trash2 size={16} />Delete campaign
+  </button>
+{/snippet}
+<dialog
+  bind:this={dialog}
+  aria-labelledby="dialogTitle"
+  oncancel={(e) => {
+    if (deleting) e.preventDefault();
+  }}
+>
   <div class="row">
     <h2 id="dialogTitle">{panel}</h2>
     <span class="grow"></span><button
       aria-label="Close"
+      disabled={deleting}
       onclick={() => dialog.close()}
     >
       <X size={18} />
     </button>
   </div>
-  {#if panel === "Campaign room" || panel === "Ops room" || panel === "Mission history"}
+  {#if panel === "Campaign room" || panel === "War Room" || panel === "Mission history"}
     {#key openCount}<Command campaign={c} room={panel} {commit} />{/key}
   {:else if panel === "Credits"}
-    <h3>Earth Under Siege: Flashpoint</h3>
-    <p>
-      Operative art from <a
-        href="https://gamefound.com/en/projects/dark-horizon-games/earth-under-siege-flashpoint-reprint-and-nemesis-expansion/updates/6"
-        target="_blank"
-        rel="noreferrer"
-      >
-        Dark Horizon Games’ card sleeve reveal
-      </a>. Mission titles from the Campaign Book.
-    </p>
-    <p><i>*All images are the property of Dark Horizon Games.</i></p>
-    <p>
-      AEGISCOM is an unofficial campaign companion. The base and command deck
-      scenery were generated for this project.
-    </p>
-    <a
-      href="https://boardgamegeek.com/thread/2705152/earth-under-siege-flashpoint-character-tile-galler"
-      target="_blank"
-      rel="noreferrer"
-    >
-      Character and tile gallery ↗
-    </a>
-  {:else if names.includes(panel)}
-    {@const level = active(c, i)}
-    <div class="detail" aria-hidden="true">
-      <div
-        class="art"
-        style:--offset={detailOffset(i)}
-        class:right={i % 2 === 1}
-      >
-        <div
-          class="room"
-          data-level={level}
-          class:online={level > 0}
-          class:locked={!room.open}
-          class:damaged={room.damage.slice(0, limit).includes(true)}
-          class:disabledTier={room.damage
-            .slice(0, Math.min(limit, room.built))
-            .includes(true)}
-          style={wingStyle(i, level)}
-        >
-          <span class="wreckage"></span>
-          <span class="equipment"></span>
-        </div>
-      </div>
-    </div>
-    <p>
-      {room.open
-        ? effect(i, active(c, i))
-        : "Locked until a mission reward opens this lab."}
-    </p>
-    {#each tiers as n}
-      <div class="tier">
-        <b>{roman[n]}</b><span class="grow">
-          {effect(i, n)}<em>
-            {room.damage[n - 1]
-              ? n <= room.built
-                ? "Destroyed · previously upgraded"
-                : "Destroyed · unbuilt"
-              : n <= room.built
-                ? "Upgraded"
-                : "Unbuilt"}
-          </em>
-        </span>
-        {#if room.damage[n - 1]}<button
-            onclick={() =>
-              commit(
-                panel + " " + roman[n] + " repaired",
-                (s) => (s.rooms[i].damage[n - 1] = false),
-              )}
-          >
-            Repair {roman[n]}
-          </button>{/if}
-      </div>
-    {/each}
-    {#if !room.open}<button
-        class="primary"
-        onclick={() =>
-          commit(panel + " unlocked", (s) => (s.rooms[i].open = true))}
-      >
-        Unlock lab
-      </button>
-    {:else if warning(c, i)}<p>{warning(c, i)}</p>
-    {:else}<button
-        class="primary"
-        onclick={() =>
-          commit(
-            panel + " upgraded to " + roman[room.built + 1],
-            (s) => s.rooms[i].built++,
-          )}
-      >
-        Upgrade to level {roman[room.built + 1]}
-      </button>{/if}
-    {#if room.damage.slice(0, limit).includes(true)}<p>
-        Each repair costs one mission reward. Repair lower levels first to
-        restore benefits.
-      </p>{/if}
-    <div class="actions">
-      {#if target >= 0}<button
-          class="danger"
-          onclick={() =>
-            commit(
-              panel + " " + roman[target + 1] + " destroyed",
-              (s) => (s.rooms[i].damage[target] = true),
-            )}
-        >
-          Damage level {roman[target + 1]}
-        </button>{/if}
-      {#if room.built && room.built <= limit}<button
-          onclick={() =>
-            commit(panel + " level corrected", (s) => s.rooms[i].built--)}
-        >
-          Remove last upgrade
-        </button>
-      {:else if i >= 4 && room.open && !room.built}<button
-          onclick={() =>
-            commit(panel + " locked", (s) => (s.rooms[i].open = false))}
-        >
-          Relock lab
-        </button>{/if}
-    </div>
+    <Credits />
   {:else if panel === "Base core"}
     <button
       class="item"
@@ -643,6 +818,9 @@
       <NotebookPen size={18} /><span class="grow coreChoice">
         Campaign notes {c.notes ? "•" : ""}
       </span>
+    </button>
+    <button class="item" onclick={exportFile}>
+      <Download size={18} /><span class="grow coreChoice">Export save</span>
     </button>
     <h3 class="coreLevel">HQ level {roman[Math.min(c.hq, limit)]}</h3>
     <p>
@@ -683,6 +861,9 @@
       <button class="primary" onclick={() => open("New campaign")}>
         <Plus size={16} />New campaign
       </button>
+      <button onclick={() => open("Rename campaign")}>
+        <Pencil size={16} />Rename campaign
+      </button>
       <button
         onclick={() =>
           commit(
@@ -701,10 +882,63 @@
         id="file"
         onchange={(e) => loadFile(e.currentTarget)}
       /><button onclick={() => document.getElementById("file")?.click()}>
-        <Upload size={16} />Import copy
+        <Upload size={16} />Import campaign
       </button>
     </div>
+    <div class="actions">{@render deleteButton()}</div>
     {#if notice}<p role="alert">{notice}</p>{/if}
+  {:else if panel === "Rename campaign"}
+    <label>Campaign name<input maxlength="64" bind:value={title} /></label>
+    <div class="actions">
+      <button
+        class="primary"
+        disabled={!title.trim() || title.trim() === c.name}
+        onclick={configure}
+      >
+        Save name
+      </button>
+      <button onclick={() => open("Campaigns")}>Cancel</button>
+    </div>
+  {:else if panel === "Delete campaign"}
+    <p>
+      Delete <b>{c.name}</b> from this browser? This removes the base, team, mission
+      history and Base Log. Undo cannot restore them.
+    </p>
+    <button class="link" onclick={exportFile}>
+      <Download size={16} />Export backup
+    </button>
+    <div class="actions">
+      <button onclick={() => open("Campaigns")}>Cancel</button>
+      <button class="danger" onclick={() => open("Confirm deletion")}>
+        Continue to confirmation
+      </button>
+    </div>
+  {:else if panel === "Confirm deletion"}
+    <p>
+      Type <b>{c.name}</b> exactly to permanently delete this campaign. Exported backups
+      are unaffected.
+    </p>
+    <label>
+      Confirm campaign name<input
+        autocomplete="off"
+        spellcheck="false"
+        autocapitalize="off"
+        bind:value={confirmation}
+      />
+    </label>
+    <div class="actions">
+      <button disabled={deleting} onclick={() => open("Campaigns")}>
+        Cancel
+      </button>
+      <button
+        class="danger"
+        disabled={confirmation !== c.name || deleting || !!error || !!pending}
+        onclick={deleteCurrent}
+      >
+        <Trash2 size={16} />Delete permanently
+      </button>
+    </div>
+    {#if notice || error}<p role="alert">{notice || error}</p>{/if}
   {:else if panel === "New campaign" || panel === "Configure base"}
     <label>Campaign name<input maxlength="64" bind:value={title} /></label>
     <h3>Expansions</h3>
@@ -734,6 +968,9 @@
         Manage campaigns
       </button>
     </div>
+    {#if panel === "Configure base"}<div class="actions">
+        {@render deleteButton()}
+      </div>{/if}
   {:else if panel === "Campaign notes"}
     <label>
       Campaign notes<textarea rows="8" maxlength="10000" bind:value={notes}
@@ -749,10 +986,24 @@
       Save changes
     </button>
   {:else if panel === "Base log"}
-    <button disabled={!undo.length} onclick={revert}>
+    {@const boundary = c.log.findIndex((item) => !item.undo)}
+    {@const count = boundary < 0 ? c.log.length : boundary}
+    <button disabled={!count} onclick={revert}>
       <Undo2 size={16} />Undo last change
     </button>
-    {#each c.log as item}<div class="entry">
+    <p aria-live="polite">
+      {count
+        ? count +
+          " " +
+          (count === 1 ? "change" : "changes") +
+          " available to undo, newest first."
+        : "No earlier changes can be undone."}
+    </p>
+    {#each c.log as item, index}
+      {#if index === boundary && index < c.log.length - 1}<p>
+          Older entries are view-only. Their previous values were not saved.
+        </p>{/if}
+      <div class="entry">
         {item.text}<time>{date(item.at)}</time>
       </div>{/each}
   {/if}

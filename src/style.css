@@ -36,7 +36,6 @@ button,
 .saved,
 h2,
 .status,
-.tier,
 .pack,
 .actions,
 .badge {
@@ -115,8 +114,7 @@ main.wrap {
 h2 svg,
 .link,
 .badge,
-.online .status,
-.tier b {
+.online .status {
   color: var(--cyan);
 }
 .grow {
@@ -175,35 +173,8 @@ main.wrap {
    The original floor lines fall at 35%, 63% and 92% of its height. */
 .art {
   background-color: #071420;
-  background-image: url("./reserve.webp");
+  background-image: url("./assets/base/reserve.webp");
   background-size: 100% 100%;
-}
-.detail {
-  overflow: hidden;
-  position: relative;
-  border-radius: 5px;
-  aspect-ratio: 2.18;
-}
-.detail .art {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 227.273%;
-  aspect-ratio: 4/3;
-  container-type: inline-size;
-  transform: translateY(var(--offset));
-}
-.detail .right {
-  right: 0;
-  left: auto;
-}
-.detail .room {
-  width: 44%;
-  top: var(--deck);
-  height: var(--deck-height);
-}
-.detail .right .room {
-  left: 56%;
 }
 @property --start {
   syntax: "<percentage>";
@@ -241,10 +212,10 @@ main.wrap {
   z-index: -2;
 }
 .equipment {
-  background-image: url("./cutaway.webp");
+  background-image: url("./assets/base/cutaway.webp");
 }
 .wreckage {
-  background-image: url("./damaged.webp");
+  background-image: url("./assets/base/damaged.webp");
   --reach: 100%;
   --start: 0%;
   z-index: -3;
@@ -326,6 +297,141 @@ main.wrap {
   }
 }
 
+.room[aria-expanded="true"] .caption {
+  visibility: hidden;
+}
+.roomActions {
+  position: absolute;
+  z-index: 5;
+  width: min(294px, 96%);
+  left: max(2%, calc(22% - 147px));
+  top: var(--floor);
+  transform: translateY(-50%);
+  border: 1px solid #52cbd8;
+  border-radius: 8px;
+  background: linear-gradient(125deg, #102d3d, #08131e 75%);
+  box-shadow: 0 5px 22px #000c;
+  padding: 0 8px 8px;
+  outline: none;
+}
+.roomActions.east {
+  left: auto;
+  right: max(2%, calc(22% - 147px));
+}
+.roomActions.lowest {
+  transform: none;
+  top: auto;
+  bottom: 1%;
+}
+.actionHeading,
+.choices {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.actionHeading strong {
+  font-size: 17px;
+  margin-right: auto;
+}
+.actionHeading span,
+.roomActions small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.roomActions button {
+  min-height: 36px;
+  padding: 4px;
+  gap: 4px;
+  font-size: 13px;
+  border-radius: 4px;
+}
+.actionHeading button {
+  border: 0;
+  background: transparent;
+  width: 32px;
+}
+.choices button {
+  flex: 1;
+  min-height: 40px;
+}
+.choices .danger {
+  border-color: #914933;
+  background: #371f1a;
+}
+.roomActions small {
+  display: block;
+  margin-top: 6px;
+}
+.roomActions:has(.path[open]) {
+  top: 1%;
+  bottom: 1%;
+  height: fit-content;
+  margin-block: auto;
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  max-height: 98%;
+}
+.roomActions.lowest:has(.path[open]) {
+  margin-bottom: 0;
+}
+.path {
+  margin-top: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: 12px;
+}
+.path summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  cursor: pointer;
+  position: sticky;
+  top: 0;
+  padding: 7px 5px;
+  color: var(--cyan);
+  font-weight: 600;
+  background: #0c202e;
+}
+.path[open] summary svg {
+  transform: rotate(180deg);
+}
+.stage {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.stage b,
+.stage > svg {
+  text-align: center;
+  justify-self: center;
+  color: var(--muted);
+  font: 600 17px var(--display);
+}
+.stage em {
+  display: block;
+  font:
+    600 10px "IBM Plex Sans",
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.stage.earned :is(b, em, svg) {
+  color: var(--cyan);
+}
+.stage.broken :is(b, em, svg) {
+  color: #ffb58f;
+}
+.stage button {
+  min-width: 36px;
+}
+.path p {
+  margin: 8px 4px 3px;
+  line-height: 1.4;
+}
 .room:focus-visible .caption {
   outline: 3px solid #fcce72;
   outline-offset: 2px;
@@ -602,7 +708,6 @@ dialog > .row {
 .primary:hover {
   filter: brightness(1.12);
 }
-.tier,
 .item {
   width: 100%;
   justify-content: space-between;
@@ -614,17 +719,11 @@ dialog > .row {
   padding: 12px;
   margin-bottom: 8px;
 }
-.tier b {
-  min-width: 24px;
-}
-.tier:last-of-type {
-  margin-bottom: 10px;
-}
 label {
   display: block;
   margin: 16px 0;
 }
-input:not([type="checkbox"]),
+input:not([type="checkbox"]):not([hidden]),
 textarea {
   display: block;
   width: 100%;
@@ -674,7 +773,7 @@ a {
   z-index: 4;
   aspect-ratio: 3/1;
   margin-bottom: -4.9%;
-  background: url("./command.webp") center/100% 100% no-repeat;
+  background: url("./assets/base/command.webp") center/100% 100% no-repeat;
   mask-image: linear-gradient(black 88%, transparent);
 }
 .upper {
@@ -764,22 +863,22 @@ a {
   background-size: cover;
 }
 .portrait[data-art="kyle"]:before {
-  background-image: url("./kyle.webp");
+  background-image: url("./assets/operatives/core/kyle.webp");
 }
 .portrait[data-art="oscar"]:before {
-  background-image: url("./oscar.webp");
+  background-image: url("./assets/operatives/core/oscar.webp");
 }
 .portrait[data-art="olivia"]:before {
-  background-image: url("./olivia.webp");
+  background-image: url("./assets/operatives/core/olivia.webp");
 }
 .portrait[data-art="billy"]:before {
-  background-image: url("./billy.webp");
+  background-image: url("./assets/operatives/core/billy.webp");
 }
 .portrait[data-art="marissa"]:before {
-  background-image: url("./marissa.webp");
+  background-image: url("./assets/operatives/core/marissa.webp");
 }
 .portrait[data-art="hicks"]:before {
-  background-image: url("./hicks.webp");
+  background-image: url("./assets/operatives/core/hicks.webp");
 }
 footer {
   flex-wrap: wrap;
@@ -952,22 +1051,22 @@ body:has(.fullscreen) {
   }
 }
 .portrait[data-art="cain"]:before {
-  background-image: url("./cain.webp");
+  background-image: url("./assets/operatives/pack/cain.webp");
 }
 .portrait[data-art="luna"]:before {
-  background-image: url("./luna.webp");
+  background-image: url("./assets/operatives/pack/luna.webp");
 }
 .portrait[data-art="mama"]:before {
-  background-image: url("./mama.webp");
+  background-image: url("./assets/operatives/pack/mama.webp");
 }
 .portrait[data-art="ruru"]:before {
-  background-image: url("./ruru.webp");
+  background-image: url("./assets/operatives/pack/ruru.webp");
 }
 .portrait[data-art="vector"]:before {
-  background-image: url("./vector.webp");
+  background-image: url("./assets/operatives/pack/vector.webp");
 }
 .portrait[data-art="victoria"]:before {
-  background-image: url("./victoria.webp");
+  background-image: url("./assets/operatives/pack/victoria.webp");
 }
 .portrait {
   overflow: hidden;
@@ -1056,6 +1155,7 @@ dialog:has(.roster) {
     max-width: 39cqw;
   }
   .online .caption {
+    width: max-content;
     bottom: 6%;
     padding: 3px;
   }

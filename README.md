@@ -2,11 +2,27 @@
 
 Working name for an unofficial *Earth Under Siege: Flashpoint* campaign companion. **First playable prototype · 13 December 2026.**
 
+## License and credits
+
+The [MIT License](LICENSE) covers AEGISCOM's original software and documentation. Third-party game material, artwork, fonts and dependencies remain subject to their respective owners' terms. See [artwork sources](docs/art-direction.md) for attribution.
+
+Edit [src/Credits.svelte](src/Credits.svelte) to change the in-app credits.
+
+## Editing in VS Code
+
+Open the AEGISCOM folder in VS Code. On a fresh checkout, install Node 24 and run `npm ci` once in the integrated terminal.
+
+- **F5** starts AEGISCOM in VS Code’s integrated browser. Save changes in `src/` to see them in the preview.
+- **Shift+F5** stops the preview server.
+- **Ctrl+Shift+B** checks the code and rebuilds `AEGISCOM.html` and `dist/`. Refresh any open copy of the standalone file after the build finishes.
+
+The preview at `http://127.0.0.1:15173/` stores campaigns separately from the standalone file and GitHub Pages. Use export and import to bring a campaign into the preview.
+
 ## Try the prototype
 
-Open the generated `AEGISCOM.html` in a current desktop browser. A new base opens immediately. Select **Base core → Configure base** to name it and select packs, then choose a room to record a change. Use **Base core → Select campaign** to create another save or import a backup. Export regularly, especially before moving the file or switching to the hosted version. Browser storage for local files varies by browser.
+Open the generated `AEGISCOM.html` in a current desktop browser. A new base opens immediately. Select **Base core → Configure base** to name it and select packs, then choose a room to record a change. Use **Base core → Select campaign** to create another save or import a backup. Use **Rename campaign** to edit the active name. Imports keep their name unless it already exists in this browser, in which case a numbered copy is created. Export regularly, especially before moving the file or switching to the hosted version. Browser storage for local files varies by browser.
 
-The home page shows one continuous cutaway. Select any room for a close-up and its benefits. The eye button hides and restores the labels without changing the campaign. Upgrades reveal equipment, damage can disable it and repairs restore it. A fresh campaign starts with Tactical Command I. The example below shows all six divisions at Level IV with World Killer enabled.
+The home page shows one continuous cutaway. Select a division to show controls directly over its label. Use the open padlock to unlock a lab, the hammer to build Level I and the double arrows to upgrade. The cracked shield damages the highest intact tier. Expand **Upgrade path** for each stage and its benefits. Select a damaged tier's wrench to spend a mission reward on repairs. Med-Bay and Armory benefits depend on the active room level. Armory stores four cards per level and allows each member to carry one retained card per level. **Undo** reverses the most recent change to that room, including after reloading. Up to 20 changes per room are saved starting with this version. Tap outside or press Escape to dismiss the controls. The eye button hides and restores the labels without changing the campaign. Upgrades reveal equipment, damage can disable it and repairs restore it. A fresh campaign starts with Tactical Command I. The example below shows all six divisions at Level IV with World Killer enabled.
 
 ![Fully developed underground base](docs/base-preview.png)
 
@@ -14,11 +30,11 @@ The home page shows one continuous cutaway. Select any room for a close-up and i
 
 Select the illuminated **Base core** at the top of the lift to switch campaigns, configure the base or set your HQ level. The core displays the current HQ tier even with labels hidden. The outer ring lights clockwise from 12 o’clock, one segment per HQ level. The core game uses thirds and World Killer uses quarters. Electrical arcs respect reduced motion settings.
 
-Use the expand button in the header to enter fullscreen. The top-right eye toggles room labels beside the exit button. If the browser blocks native fullscreen, the same layout works inside the tab. In normal view, open Base log in the toolbar for recent changes and Undo. Open **Base core → Campaign notes** in either view. Active benefits appear on the room labels.
+Use the expand button in the header to enter fullscreen. The top-right eye toggles room labels beside the exit button. If the browser blocks native fullscreen, the same layout works inside the tab. In normal view, open **Base log** and choose **Undo last change** repeatedly to work backward through the campaign. There is no fixed step limit for new changes. Earlier entries without saved values remain view-only. Room Undo still affects only one room. Open **Base core** in either view to access **Campaign notes** or **Export save**. Active benefits appear on the room labels.
 
 - The **Campaign room** on the upper left holds up to four selected Operatives. Enable **Configure base → Operative Pack** for the six additional characters. Click to add or remove an Operative. Double-click a portrait to switch between Player Character and Squad Member (gold S), or use the role buttons below the roster. Choose Save team to apply edits. Double-clicking a portrait directly on the base saves the role immediately.
 - Each mission remembers its own lineup and roles. A new mission starts with the current team. Returning to a mission restores its last lineup. Each recorded attempt keeps its own snapshot. Older saves treat unmarked Operatives as Player Characters.
-- The **Ops room** projects the current mission onto the map. Select the map to choose a mission or Special Op, or open the filing cabinet on its right to review mission history. Choose a title or enter a custom name. Recording an outcome adds a dated history entry with the selected team and optional notes. A failed mission remains selected for a retry. Selecting a Special Op while a story mission is pending preserves that mission for the return trip. The tracker leaves mission eligibility, rewards and branching decisions to the group.
+- The **War Room** projects the current mission onto the map. Select the map to choose a mission, or open the filing cabinet on its right to review mission history. In Debrief, set **Mission date** (defaults to today in your local time zone), then expand **Special Ops discovered** and check the cards drawn during the mission. Add an expansion Op by name if needed. Recording success or failure saves those discoveries with the attempt. Only discovered, unfinished Special Ops can be selected. Failed Ops remain available until completed. Choose a title or enter a custom name. Recording an outcome adds a dated history entry with the selected team and optional notes. A failed mission remains selected for a retry. Selecting a Special Op while a story mission is pending preserves that mission for the return trip. The group still decides story branches, timing consequences and rewards.
 - Existing version 1 saves load with empty histories and teams when those fields are missing. Export a backup before changing devices or browser profiles.
 
 [Fullscreen preview](docs/fullscreen.png) · [Operative gallery](docs/operatives.png) · [Artwork and sources](docs/art-direction.md)
@@ -99,11 +115,17 @@ Opening the briefing should leave campaign progress unchanged. Record an attempt
 
 Let multiple players access the same campaign base from their own devices. Decide later whether teammates can view only or also edit, and how to synchronize changes. Preserve existing local campaigns when adding shared access.
 
+[Future session sharing and BoardGameGeek integration](docs/session-sharing.md)
+
+## Deleting a campaign
+
+Select the campaign first. In **Base core**, open **Configure base** or **Select campaign**, then choose **Delete campaign**. Export a backup if needed, continue to confirmation, type the saved name exactly and choose **Delete permanently**. This removes the campaign and its history from this browser. Undo cannot recover it. The app opens another active campaign or starts a fresh one if none remain.
+
 ## Hosting and saves
 
 - **Public static site.** Svelte, TypeScript and Vite compile to static files with relative asset paths. Publish only `dist/` through GitHub Actions. Keep the local PDFs outside Git and the published artifact.
 - **First release · One recorder per campaign.** One person keeps the group's campaign up to date. They can hand it off by exporting a save for the next recorder to import. Anyone with the public URL can use the app. Saves belong to the current browser profile and origin. A second device, another browser or a new domain will not see them automatically. Clearing site data or ending private browsing can erase progress. No accounts, server database or live sharing in the first release.
-- **Portable saves from day one of real play.** Store a versioned JSON document per campaign under `aegiscom:campaign:<uuid>`. Use a separate last-open key. Save after each confirmed change, display success only after the write succeeds, and retain the draft with an export option on failure. Warn on stale edits from another tab. Offer a dated JSON download at session end.
+- **Portable saves from day one of real play.** Each campaign and its Base Log are saved together in IndexedDB. Older localStorage saves are copied on first use and left intact. Each reversible entry stores previous values for changed fields. A debrief undo also removes the latest attempt and its discoveries. Backups include this history. Save after each confirmed change, display success only after the write succeeds, and retain the draft with an export option on failure. Warn on stale edits from another tab. Offer a dated JSON download at session end.
 - **Import safely.** Validate version, IDs, types and state before writing. Migrate older formats on a copy, reject unknown newer versions clearly and default to importing as a new campaign. Preview the name, date and last mission. Never silently overwrite progress. Test malformed files, blocked storage and quota failures.
 
 ## What belongs in a save

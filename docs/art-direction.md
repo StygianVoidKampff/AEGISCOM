@@ -6,6 +6,10 @@ Aim for a field terminal inside an underground science-fiction command center. U
 
 ## The base is the home page
 
+The app loads base scenery from `src/assets/base/` and portraits from `src/assets/operatives/core/` and `src/assets/operatives/pack/`. Local PNG originals stay in the ignored `src/assets/originals/` folder. Documentation previews live alongside this file.
+
+Room activity uses the same 1200 × 900 coordinates as the cutaway. Each active level adds another set of effects. Damage reduces the activity along with the room benefit. Reduced motion hides the animated layer and keeps the furnished room visible.
+
 The command deck above the six divisions uses the generated `command.webp` panorama. The left room displays the selected team, and the right room opens the mission log. The eye button replaces division labels with [segmented lights](pipe-levels.png).
 
 ## Operative sources
@@ -24,7 +28,7 @@ The three lower decks share one central lift, stairways, power lines and walkway
 
 ## Artwork in the prototype
 
-All three images are original AI-generated variations derived from the initial concept sheet. No publisher artwork is included. The 1448 × 1086 source PNGs and the matching WebP runtime files live in `src/`. Only the smaller WebP files ship with the tracker.
+All three scenery layers are original AI-generated variations derived from the initial concept sheet. They contain no publisher artwork. Keep the 1448 × 1086 PNGs in `src/assets/originals/`. Only the smaller WebP files in `src/assets/base/` ship as scenery.
 
 | Layer | Purpose |
 | --- | --- |

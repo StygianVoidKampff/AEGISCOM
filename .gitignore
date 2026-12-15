@@ -8,11 +8,7 @@ playwright-report/
 AEGISCOM.html
 
 # Local artwork originals. The app uses WebP.
-/src/base.png
-/src/command.png
-/src/cutaway.png
-/src/damaged.png
-/src/reserve.png
+/src/assets/originals/
 
 # Local settings, keys, and exported campaign backups
 .env

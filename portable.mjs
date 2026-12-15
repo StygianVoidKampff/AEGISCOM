@@ -1,6 +1,6 @@
 // Bundle the static build for players who want to open the tracker from disk.
 import { readFileSync as read, writeFileSync as write } from "node:fs";
-const licenses = [
+const dependencies = [
   "svelte/LICENSE.md",
   "@lucide/svelte/LICENSE",
   "zod/LICENSE",
@@ -9,6 +9,7 @@ const licenses = [
 ]
   .map((path) => path + "\n" + read("node_modules/" + path, "utf8"))
   .join("\n\n");
+const licenses = "AEGISCOM\n" + read("LICENSE", "utf8") + "\n\n" + dependencies;
 write("dist/licenses.txt", licenses);
 const html = read("dist/index.html", "utf8")
   .replace(
