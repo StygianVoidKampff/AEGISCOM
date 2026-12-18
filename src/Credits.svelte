@@ -1,5 +1,6 @@
 <script lang="ts">
   import license from "../LICENSE?raw";
+  import rendererLicense from "./starnet/LICENSE?raw";
 </script>
 
 <h3>AEGISCOM</h3>
@@ -41,6 +42,23 @@
 <details>
   <summary>AEGISCOM software license (MIT)</summary>
   <pre>{license}</pre>
+</details>
+
+<h3>Enhance!!</h3>
+<p>
+  The 8-bit base uses
+  <a
+    href="https://github.com/androoAGI/starnet"
+    target="_blank"
+    rel="noreferrer"
+  >
+    StarNet
+  </a>’s WorldRenderer by Andrew Sims. AEGISCOM adds the pixel artwork,
+  Operative animations and patrol routes.
+</p>
+<details>
+  <summary>StarNet WorldRenderer (MIT)</summary>
+  <pre>{rendererLicense}</pre>
 </details>
 
 <style>

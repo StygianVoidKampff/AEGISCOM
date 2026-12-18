@@ -79,9 +79,13 @@ test("fullscreen team, Ops history, replay and credits", async ({ page }) => {
     page.getByText(/All rights reserved.*Dark Horizon Games.*Operatives art/),
   ).toBeVisible();
   await page.getByText("AEGISCOM software license (MIT)").click();
-  await expect(page.locator("dialog pre")).toContainText(
+  await expect(page.locator("dialog details[open] pre")).toContainText(
     "Permission is hereby granted",
   );
+  await page.getByText(/StarNet WorldRenderer/).click();
+  await expect(
+    page.locator("dialog pre").filter({ hasText: "Andrew Sims" }),
+  ).toBeVisible();
   await click("Close");
   await page.reload();
   await click("War Room");
