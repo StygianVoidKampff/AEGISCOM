@@ -223,6 +223,7 @@ export function simulate(
   divisions: Room[],
   crew: Walker[],
   surface: HTMLCanvasElement,
+  mission: string,
 ) {
   const rooms = [
     {
@@ -258,7 +259,7 @@ export function simulate(
     }),
   );
   const route = patrol([...crew, ...guards], levels);
-  const drawSurface = encounter(surface);
+  const drawSurface = encounter(surface, mission);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0,
     last = 0;

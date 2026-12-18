@@ -1,11 +1,14 @@
 <script lang="ts">
   import {
     switchMission,
+    missionTeam,
     describeTeam,
     operatives,
     operativePack,
     type Campaign,
   } from "./base";
+  import MissionMap from "./MissionMap.svelte";
+  import { enemyDisplay } from "./enemies";
   import { story, special } from "./missions";
   import { Check, Plus, History, Users, MapPin } from "@lucide/svelte";
   import { untrack } from "svelte";
@@ -33,6 +36,7 @@
     role = $state(""),
     notes = $state("");
   let mission = $state(untrack(() => campaign.next));
+  let lineup = $derived(missionTeam(campaign, mission.trim()));
   function localDay(date: Date) {
     return [
       String(date.getFullYear()).padStart(4, "0"),
@@ -233,130 +237,161 @@
     Save team
   </button>
 {:else if room === "War Room"}
-  <h3><MapPin size={18} />Next mission</h3>
-  <label>
-    Campaign mission or Special Op
-    <select
-      value={choosing ? "choose" : catalog}
-      onchange={(e) => {
-        choosing = false;
-        mission = e.currentTarget.value;
-      }}
-    >
-      {#if choosing}<option value="choose" disabled>
-          Choose a mission
-        </option>{/if}
-      <option value="">Custom or expansion mission</option>
-      <optgroup label="Campaign">
-        {#each story as title}<option value={title}>{title}</option>{/each}
-      </optgroup>
-      {#if choices.length}
-        <optgroup label="Discovered Special Ops">
-          {#each choices as title}<option value={title}>{title}</option>{/each}
-        </optgroup>
-      {/if}
-    </select>
-  </label>
-  <small>
-    {choices.length
-      ? choices.length +
-        " Special Op" +
-        (choices.length === 1 ? "" : "s") +
-        " available"
-      : "Discover Special Ops during debrief to make them available here."}
-  </small>
-  {#if !catalog && !choosing}<label>
-      Mission name<input maxlength="120" bind:value={mission} />
-    </label>{/if}
-  {#if campaign.pendingStory}<p>Story on hold · {campaign.pendingStory}</p>{/if}
-  {#if mission !== campaign.next || !campaign.next}
-    {#if blocked}<p>
-        Record this Special Op in a mission debrief before selecting it.
-      </p>{/if}
-    <button
-      class="primary"
-      disabled={!mission.trim() || blocked}
-      onclick={select}
-    >
-      Select mission
-    </button>
-  {:else}
-    <p>
-      {describeTeam(campaign.team) || "No Operatives selected"}
-    </p>
-    <h3>Debrief</h3>
-    <label>
-      Mission date<input
-        type="date"
-        required
-        max="9999-12-31"
-        bind:value={playedOn}
-      />
-    </label>
-    <details class="draws">
-      <summary>Special Ops discovered <b>{discoveries.length}</b></summary>
-      <p>
-        Check each card drawn this mission. Save discoveries by recording the
-        outcome.
-      </p>
-      <div class="cards">
-        {#each [...undiscovered, ...discoveries.filter((t) => !special.includes(t))] as title (title)}
-          <label>
-            <input
-              type="checkbox"
-              bind:group={discoveries}
-              value={title}
-            />{title}
-          </label>
-        {:else}<p>All listed Special Ops have been discovered.</p>{/each}
-      </div>
-      <div class="extra">
-        <input
-          type="text"
-          placeholder="Expansion Op name"
-          aria-label="Expansion Op name"
-          maxlength="109"
-          bind:value={customOp}
-        />
-        <button
-          disabled={!canAdd}
-          onclick={() => {
-            discoveries = [...discoveries, expansionTitle];
-            customOp = "";
+  <div class="warRoom">
+    <div>
+      <h3><MapPin size={18} />Next mission</h3>
+      <label>
+        Campaign mission or Special Op
+        <select
+          value={choosing ? "choose" : catalog}
+          onchange={(e) => {
+            choosing = false;
+            mission = e.currentTarget.value;
           }}
         >
-          Add
-        </button>
-      </div>
-    </details>
-    {#if discoveries.length}
-      <ul class="found">
-        {#each discoveries as title}<li>{title}</li>{/each}
-      </ul>
-    {/if}
-    {#if customOp.trim()}<small>
-        Add or clear the expansion Op before recording the outcome.
-      </small>{/if}
-    <label>
-      Debrief notes<textarea rows="2" maxlength="3000" bind:value={notes}
-      ></textarea>
-    </label>
-    <div class="actions">
-      <button
-        class="primary"
-        disabled={!!customOp.trim() || !validDay}
-        onclick={() => record("Success")}
-      >
-        Record success
-      </button>
-      <button
-        disabled={!!customOp.trim() || !validDay}
-        onclick={() => record("Failure")}
-      >
-        Record failure
-      </button>
+          {#if choosing}<option value="choose" disabled>
+              Choose a mission
+            </option>{/if}
+          <option value="">Custom or expansion mission</option>
+          <optgroup label="Campaign">
+            {#each story as title}<option value={title}>{title}</option>{/each}
+          </optgroup>
+          {#if choices.length}
+            <optgroup label="Discovered Special Ops">
+              {#each choices as title}<option value={title}>{title}</option>{/each}
+            </optgroup>
+          {/if}
+        </select>
+      </label>
+      <small>
+        {choices.length
+          ? choices.length +
+            " Special Op" +
+            (choices.length === 1 ? "" : "s") +
+            " available"
+          : "Discover Special Ops during debrief to make them available here."}
+      </small>
+      {#if !catalog && !choosing}<label>
+          Mission name<input maxlength="120" bind:value={mission} />
+        </label>{/if}
+      {#if lineup.length}
+        <ul class="missionTeam" aria-label="Mission squad">
+          {#each lineup as person}
+            {@const role = person.squad ? "Squad Member" : "Player Character"}
+            <li title={person.name + " · " + role}>
+              <span
+                class="portrait"
+                class:squad={person.squad}
+                data-art={person.art}
+                role="img"
+                aria-label={role}
+              >{person.art ? "" : person.name[0]}</span>
+              <span class="memberName">{person.name}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p>No Operatives selected</p>
+      {/if}
     </div>
-  {/if}
+    {#if catalog}
+      <div class="mapPanel"><MissionMap title={catalog} /></div>
+    {/if}
+    <div>
+      {#if catalog && enemyDisplay(catalog).length}
+        <details>
+          <summary>Enemy Display</summary>
+          <p>{enemyDisplay(catalog).join(" / ")}</p>
+        </details>
+      {/if}
+      {#if campaign.pendingStory}<p>Story on hold · {campaign.pendingStory}</p>{/if}
+      {#if mission !== campaign.next || !campaign.next}
+        {#if blocked}<p>
+            Record this Special Op in a mission debrief before selecting it.
+          </p>{/if}
+        <button
+          class="primary"
+          disabled={!mission.trim() || blocked}
+          onclick={select}
+        >
+          Select mission
+        </button>
+      {:else}
+        <h3>Debrief</h3>
+        <label>
+          Mission date<input
+            type="date"
+            required
+            max="9999-12-31"
+            bind:value={playedOn}
+          />
+        </label>
+        <details class="draws">
+          <summary>Special Ops discovered <b>{discoveries.length}</b></summary>
+          <p>
+            Check each card drawn this mission. Save discoveries by recording the
+            outcome.
+          </p>
+          <div class="cards">
+            {#each [...undiscovered, ...discoveries.filter((t) => !special.includes(t))] as title (title)}
+              <label>
+                <input
+                  type="checkbox"
+                  bind:group={discoveries}
+                  value={title}
+                />{title}
+              </label>
+            {:else}<p>All listed Special Ops have been discovered.</p>{/each}
+          </div>
+          <div class="extra">
+            <input
+              type="text"
+              placeholder="Expansion Op name"
+              aria-label="Expansion Op name"
+              maxlength="109"
+              bind:value={customOp}
+            />
+            <button
+              disabled={!canAdd}
+              onclick={() => {
+                discoveries = [...discoveries, expansionTitle];
+                customOp = "";
+              }}
+            >
+              Add
+            </button>
+          </div>
+        </details>
+        {#if discoveries.length}
+          <ul class="found">
+            {#each discoveries as title}<li>{title}</li>{/each}
+          </ul>
+        {/if}
+        {#if customOp.trim()}<small>
+            Add or clear the expansion Op before recording the outcome.
+          </small>{/if}
+        <label>
+          Debrief notes<textarea rows="2" maxlength="3000" bind:value={notes}
+          ></textarea>
+        </label>
+        <div class="actions">
+          <button
+            class="primary"
+            disabled={!!customOp.trim() || !validDay}
+            onclick={() => record("Success")}
+          >
+            Record success
+          </button>
+          <button
+            disabled={!!customOp.trim() || !validDay}
+            onclick={() => record("Failure")}
+          >
+            Record failure
+          </button>
+        </div>
+      {/if}
+    </div>
+  </div>
 {:else}
   <p>
     <History size={16} />
@@ -389,6 +424,44 @@
 {/if}
 
 <style>
+  .missionTeam {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    padding: 0;
+    margin: 16px 0 6px;
+    list-style: none;
+  }
+  .missionTeam li {
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.2;
+  }
+  .missionTeam .portrait {
+    width: min(100%, 72px);
+    margin: 0 auto 6px;
+  }
+  .memberName {
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 900px) {
+    .warRoom:has(.mapPanel:not(:empty)) {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      grid-template-rows: auto 1fr;
+      column-gap: 28px;
+    }
+    .mapPanel:not(:empty) {
+      grid-area: 1 / 2 / 3 / 3;
+      border-left: 1px solid var(--line);
+      padding-left: 28px;
+    }
+    .warRoom h3:first-child {
+      margin-top: 0;
+    }
+  }
+
   small {
     display: block;
     color: var(--muted);

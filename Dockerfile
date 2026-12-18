@@ -4,6 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY LICENSE index.html portable.mjs tsconfig.json vite.config.ts ./
 COPY src ./src
+COPY public/maps ./public/maps
 RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:stable-alpine

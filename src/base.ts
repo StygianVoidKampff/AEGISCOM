@@ -168,15 +168,19 @@ export function undoLatest(campaign: Campaign) {
   if (removeAttempt) restored.history = campaign.history.slice(1);
   return schema.parse(restored);
 }
+export function missionTeam(c: Campaign, mission: string) {
+  if (!mission || mission === c.next) return c.team;
+  return c.missionTeams.find((entry) => entry.mission === mission)?.team ?? c.team;
+}
 export function switchMission(c: Campaign, next: string) {
   // The active mission owns c.team. Park its lineup when leaving it.
   if (next === c.next) return;
-  const saved = c.missionTeams.find((entry) => entry.mission === next);
+  const lineup = missionTeam(c, next);
   c.missionTeams = c.missionTeams.filter(
     (entry) => entry.mission !== next && entry.mission !== c.next,
   );
   if (c.next) c.missionTeams.push({ mission: c.next, team: c.team });
-  c.team = (saved?.team ?? c.team).map((person) => ({ ...person }));
+  c.team = lineup.map((person) => ({ ...person }));
   c.next = next;
 }
 export function describeTeam(team: Campaign["team"]) {

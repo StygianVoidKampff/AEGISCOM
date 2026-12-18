@@ -6,6 +6,9 @@
 !portable.mjs
 !tsconfig.json
 !vite.config.ts
+!public/
+!public/maps/
+!public/maps/*.webp
 !src/
 !src/**
 src/assets/originals/
