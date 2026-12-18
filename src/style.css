@@ -1318,7 +1318,39 @@ dialog:has(.roster) {
   font-size: 10px;
   white-space: nowrap;
 }
-.simulation.station { position: relative; }
+.surface {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4;
+  image-rendering: pixelated;
+  border-radius: 8px 8px 0 0;
+  box-shadow: 0 0 0 1px #324759;
+}
+.tracker:not(.fullscreen) main.wrap:has(.surface) {
+  max-width: min(1150px, max(600px, calc((100dvh - 148px) / 1.285)));
+}
+.simulation.station { position: relative; border-radius: 0 0 8px 8px; }
+.fullscreen main.wrap:has(.surface) {
+  --surface-height: min(25vw, 23dvh);
+}
+.fullscreen .surface {
+  height: var(--surface-height);
+  border-radius: 0;
+}
+.fullscreen .simulation.station {
+  height: calc(100% - var(--surface-height));
+}
+@media(max-width: 740px) and (orientation:portrait) {
+  .fullscreen:has(.surface) .screenControls {
+    left: max(4px,env(safe-area-inset-left));
+    right: auto;
+    top: max(2px,env(safe-area-inset-top));
+  }
+  .fullscreen:has(.surface) .screenControls button {
+    min-height: 32px;
+    padding: 6px;
+  }
+}
 .simulation .commandDeck, .simulation .art { background: transparent; }
 .simulation .commandDeck .lineup { top: 10%; height: 38%; }
 .simulation .commandDeck .projection { top: 34%; }

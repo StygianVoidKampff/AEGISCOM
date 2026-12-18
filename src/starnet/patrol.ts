@@ -46,6 +46,7 @@ export type Pose = {
   y: number;
   left: boolean;
   walking: boolean;
+  duty?: "scout" | "cover";
 };
 export const floors = [103, 226, 327, 430];
 
@@ -53,11 +54,23 @@ export const floors = [103, 226, 327, 430];
 // trade places between the lift and one post. Every post gets a turn.
 export function patrol(crew: Walker[], levels: number[]) {
   const open = [0, 2, 4, 6, 1, 3, 5, 7].filter((i) => levels[i]);
-  const posts = crew.slice(1).map((_, i) => {
+  // The street is 20 pixels above the underground canvas. Space the
+  // surface stops between underground stops so the lift visits both.
+  const street = [
+    { x: 142, range: 46, duty: "scout" },
+    { x: 56, range: 0, duty: "cover" },
+    { x: 273, range: 22, duty: "scout" },
+  ] as const;
+  const underground = crew.length - 1 - street.length;
+  const posts: {
+    x: number;
+    y: number;
+    range: number;
+    room: number;
+    duty?: Pose["duty"];
+  }[] = Array.from({ length: underground }, (_, i) => {
     const room = open[i % open.length];
-    const count = Math.ceil(
-      (crew.length - 1 - (i % open.length)) / open.length,
-    );
+    const count = Math.ceil((underground - (i % open.length)) / open.length);
     const spacing = 172 / count;
     return {
       x:
@@ -68,6 +81,9 @@ export function patrol(crew: Walker[], levels: number[]) {
       room,
     };
   });
+  street.forEach((post, i) =>
+    posts.splice(i * 2, 0, { ...post, y: -20, room: -1 }),
+  );
   const occupancy = levels.map(
     (_, i) => posts.filter((p) => p.room === i).length,
   );
@@ -86,23 +102,38 @@ export function patrol(crew: Walker[], levels: number[]) {
       const previous =
         stop - 1 - ((stop - 1 - i + posts.length) % posts.length);
       const member = crew[previous < 0 ? i + 1 : previous % crew.length];
-      const rate = 0.68 + 0.05 * (i % 4);
+      const rate = post.duty ? 0.48 : 0.68 + 0.05 * (i % 4);
       const angle = t * rate + i * 2.4;
-      const x = post.x + post.range * Math.sin(angle);
+      // Scouts hold behind cover between short, low advances.
+      const offset = (a: number) =>
+        post.range *
+        Math.max(
+          -1,
+          Math.min(1, Math.sin(a) * (post.duty === "scout" ? 1.45 : 1)),
+        );
+      const x = post.x + offset(angle);
       const left = Math.cos(angle) < 0;
       if (i !== index) {
-        walkers.push({ member, x, y: post.y, left, walking: true });
+        walkers.push({
+          member,
+          x,
+          y: post.y,
+          left,
+          walking: true,
+          duty: post.duty,
+        });
         continue;
       }
       const outgoing = crew[stop % crew.length];
       // Fix both endpoints for the exchange so nobody walks backwards
       // when the patrol turns around mid-crossing.
-      const start = post.x + post.range * Math.sin(angle - phase * rate);
-      const end = post.x + post.range * Math.sin(angle + (6 - phase) * rate);
+      const start = post.x + offset(angle - phase * rate);
+      const end = post.x + offset(angle + (6 - phase) * rate);
       const progress = Math.min(1, phase / 6);
       const passing = Math.sin(progress * Math.PI);
       walkers.push({
         member: outgoing,
+        duty: post.duty,
         x: phase < 6 ? 240 + (end - 240) * progress : x,
         y: post.y - 6 * passing,
         left: phase < 6 ? end < 240 : left,
@@ -110,6 +141,7 @@ export function patrol(crew: Walker[], levels: number[]) {
       });
       walkers.push({
         member,
+        duty: phase < 6 ? post.duty : undefined,
         x: start + (240 - start) * progress,
         y: lift + 3 * passing,
         left: start > 240,

@@ -2,7 +2,10 @@
   import { active, cap, type Campaign } from "../base";
   import { simulate } from "./scene";
   import { stationCrew } from "./patrol";
-  let { campaign }: { campaign: Campaign } = $props();
+  let {
+    campaign,
+    surface,
+  }: { campaign: Campaign; surface: HTMLCanvasElement } = $props();
   let canvas: HTMLCanvasElement;
   let crew = $derived(stationCrew(campaign));
   $effect(() => {
@@ -11,7 +14,7 @@
       damaged: r.damage.slice(0, cap(campaign)).includes(true),
       locked: !r.open,
     }));
-    return simulate(canvas, rooms, crew);
+    return simulate(canvas, rooms, crew, surface);
   });
 </script>
 
