@@ -72,6 +72,9 @@ Individual upgrade records, automatic mission setup and guided debriefs remain f
 
 Select the campaign first. In **Base core**, open **Select campaign**, then choose **Delete campaign**. Export a backup if needed, continue to confirmation, type the saved name exactly and choose **Delete permanently**. This removes the campaign and its history from this browser. Undo cannot recover it. The app opens another active campaign or starts a fresh one if none remain.
 
+## [Future Plans](docs/future.md)
+
+
 ## Advanced Setup/Configuration
 ### Docker Run 
 No repository checkout or database setup is required just the container
