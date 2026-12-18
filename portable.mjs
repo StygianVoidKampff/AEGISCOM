@@ -9,7 +9,8 @@ const dependencies = [
 ]
   .map((path) => path + "\n" + read("node_modules/" + path, "utf8"))
   .join("\n\n");
-const licenses = "AEGISCOM\n" + read("LICENSE", "utf8") + "\n\n" + dependencies;
+const licenses = "AEGISCOM\n" + read("LICENSE", "utf8") +
+  "\n\nStarNet WorldRenderer\n" + read("src/starnet/LICENSE", "utf8") + "\n\n" + dependencies;
 write("dist/licenses.txt", licenses);
 const html = read("dist/index.html", "utf8")
   .replace(

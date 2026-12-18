@@ -1294,3 +1294,19 @@ dialog:has(.roster) {
     display: none;
   }
 }
+
+/* The existing cutaway controls stay above the StarNet scene. */
+.simulation.station { position: relative; }
+.simulation .commandDeck, .simulation .art { background: transparent; }
+.simulation .commandDeck .lineup { top: 10%; height: 38%; }
+.simulation .commandDeck .projection { top: 34%; }
+.fullscreen .simulation .commandDeck .lineup .portrait { max-width: 5cqh; }
+@media (max-height: 600px) {
+  .fullscreen .simulation .commandDeck .projection { top: 53%; }
+}
+.screenControls button[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); }
+.fullscreen .screenControls .wide {display:none}
+@media (max-width: 360px) {
+  header .screenControls button, header button { padding: 6px; }
+  header .logo svg { display: none; }
+}

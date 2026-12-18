@@ -118,7 +118,7 @@ test("campaigns, notes and backups", async ({ page }) => {
 test("screen sizes", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator("header button")).toHaveCount(3);
+  await expect(page.locator("header button")).toHaveCount(4);
   await expect(page.locator("footer")).not.toContainText("Campaign notes");
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });

@@ -1,5 +1,17 @@
 # AEGISCOM
 
+## Pixel station experiment
+
+Select **Simulate** beside the eye, or use the blocks icon on a phone or in fullscreen. Select **Base view** to return. Hide the labels with the eye to see more of the crew. In the VS Code preview you can also open [the station directly](http://127.0.0.1:15173/?view=station) after pressing F5.
+
+The station reflects the current campaign. Upgrades bring in staff and power equipment. Damage sparks, inactive rooms close their shutters, and the lift visits decks with active rooms. Selected Operatives take turns on patrol. The animation runs locally and makes no changes to your campaign. Room buttons still edit your real save.
+
+![Pixel station with two Operatives and six developed divisions](docs/pixel-station.png)
+
+The experiment uses the [StarNet scene compositor](https://github.com/androoAGI/starnet/blob/9e6b45c9d78dc24815656131853732ffc798b7ee/frontend/app/worldrenderer.js) by Andrew Sims. The [vendored file](src/starnet/worldrenderer.js) changes the export to an ES module and retains the [MIT license](src/starnet/LICENSE). AEGISCOM supplies the original pixel scenery, equipment, crew sprites and patrol logic in [scene.ts](src/starnet/scene.ts). StarNet's desktop backend, model providers and agent tools are excluded. The station works offline and respects reduced motion.
+
+## Campaign tracker
+
 AEGISCOM is an unofficial, browser-based campaign tracker for *Earth Under Siege: Flashpoint*. It turns the Base Record Sheet into an interactive view of your underground headquarters. As your team builds, upgrades and repairs rooms, the base changes to show what’s operational and which benefits you can use.
 
 Before a session, open the War Room to pick your next mission or a Special Op you’ve discovered. Choose your Operatives and mark each as a Player Character or Squad Member. After the mission, record the date, outcome and newly discovered Special Ops. Next time you play, the mission history and Base Log show where your group left off.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     Hammer,
+    Blocks,
     ChevronsUp,
     LockOpen,
     Wrench,
@@ -64,6 +65,10 @@
   import Credits from "./Credits.svelte";
   import BaseCore from "./BaseCore.svelte";
   import RoomActivity from "./RoomActivity.svelte";
+  import Station from "./starnet/Station.svelte";
+  let simulation = $state(
+    new URLSearchParams(location.search).get("view") === "station",
+  );
   let fullscreen = $state(false),
     openCount = $state(0);
   async function toggleScreen() {
@@ -462,6 +467,18 @@
 {#snippet screenButtons()}
   {@const label = fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
   <div class="screenControls">
+    <button
+      aria-label="Pixel station"
+      aria-pressed={simulation}
+      title={simulation
+        ? "Return to illustrated base"
+        : "Simulate base · Pixel station"}
+      onclick={() => (simulation = !simulation)}
+    >
+      <Blocks size={18} /><span class="wide">
+        {simulation ? "Base view" : "Simulate"}
+      </span>
+    </button>
     {@render visibility()}
     <button aria-label={label} title={label} onclick={toggleScreen}>
       {#if fullscreen}<Minimize size={19} />{:else}<Maximize size={19} />{/if}
@@ -508,7 +525,8 @@
         {error}<button onclick={exportFile}>Export</button>
       </div>{/if}
 
-    <div class="station">
+    <div class="station" class:simulation>
+      {#if simulation}<Station campaign={c} />{/if}
       <section class="commandDeck" aria-label="Command deck">
         <BaseCore
           {identity}
@@ -618,10 +636,12 @@
             aria-expanded={selected === j}
             onclick={(event) => selectRoom(j, event.currentTarget)}
           >
-            <span class="wreckage" aria-hidden="true"></span>
-            <span class="equipment" aria-hidden="true"></span>
-            {#if level}
-              <RoomActivity room={j} {level} />
+            {#if !simulation}
+              <span class="wreckage" aria-hidden="true"></span>
+              <span class="equipment" aria-hidden="true"></span>
+              {#if level}
+                <RoomActivity room={j} {level} />
+              {/if}
             {/if}
             {#if !labels}
               <span class="conduit" aria-hidden="true">

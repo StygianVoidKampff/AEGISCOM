@@ -1,5 +1,6 @@
 <script lang="ts">
   import license from "../LICENSE?raw";
+  import rendererLicense from "./starnet/LICENSE?raw";
 </script>
 
 <h3>AEGISCOM</h3>
@@ -41,6 +42,12 @@
 <details>
   <summary>AEGISCOM software license (MIT)</summary>
   <pre>{license}</pre>
+</details>
+
+<details>
+  <summary>Pixel station · StarNet WorldRenderer (MIT)</summary>
+  <a href="https://github.com/androoAGI/starnet">StarNet by Andrew Sims</a>
+  <pre>{rendererLicense}</pre>
 </details>
 
 <style>
