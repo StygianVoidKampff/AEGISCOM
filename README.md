@@ -14,6 +14,21 @@ The [MIT License](LICENSE) covers only AEGISCOM’s original software and docume
 
 Edit [src/Credits.svelte](src/Credits.svelte) to change the in-app credits.
 
+## Run the container
+
+The [container workflow](.github/workflows/container.yml) tests and publishes the Linux x86-64 image from `main` on pushes, on manual runs from `main`, and nightly at 09:23 UTC (02:23 MST or 03:23 MDT). A successful run publishes `ghcr.io/stygianvoidkampff/aegiscom:latest` and a matching `sha-<short commit>` tag. For an exact build, pin its image digest.
+
+With Docker Compose installed, run these commands from the repository to start or update the app.
+
+```sh
+docker compose -f compose.published.yaml pull
+docker compose -f compose.published.yaml up -d
+```
+
+Open [AEGISCOM on localhost](http://127.0.0.1:4177/). The default port is bound to this computer only. Campaigns live in the browser, so the container needs no data volume. Keep the same browser, host and port to retain access to your saves. Export and import to move a campaign from GitHub Pages or the standalone file.
+
+If the package is private, sign in to GHCR with a GitHub account that has package access before pulling. To build locally without registry access, run `docker build -t aegiscom:local .` followed by `docker run --rm -p 127.0.0.1:4177:8080 aegiscom:local`.
+
 ## Editing in VS Code
 
 Open the AEGISCOM folder in VS Code. On a fresh checkout, install Node 24 and run `npm ci` once in the integrated terminal.
