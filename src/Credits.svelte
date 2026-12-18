@@ -44,9 +44,20 @@
   <pre>{license}</pre>
 </details>
 
+<h3>Enhance!!</h3>
+<p>
+  The 8-bit base uses
+  <a
+    href="https://github.com/androoAGI/starnet"
+    target="_blank"
+    rel="noreferrer"
+  >
+    StarNet
+  </a>’s WorldRenderer by Andrew Sims. AEGISCOM adds the pixel artwork,
+  Operative animations and patrol routes.
+</p>
 <details>
-  <summary>Pixel station · StarNet WorldRenderer (MIT)</summary>
-  <a href="https://github.com/androoAGI/starnet">StarNet by Andrew Sims</a>
+  <summary>StarNet WorldRenderer (MIT)</summary>
   <pre>{rendererLicense}</pre>
 </details>
 

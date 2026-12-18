@@ -1,20 +1,38 @@
 ﻿<script lang="ts">
   import { active, cap, type Campaign } from "../base";
   import { simulate } from "./scene";
+  import { stationCrew } from "./patrol";
   let { campaign }: { campaign: Campaign } = $props();
   let canvas: HTMLCanvasElement;
+  let crew = $derived(stationCrew(campaign));
   $effect(() => {
     const rooms = campaign.rooms.map((r, i) => ({
       level: active(campaign, i),
       damaged: r.damage.slice(0, cap(campaign)).includes(true),
       locked: !r.open,
     }));
-    const team = campaign.team.map(({ name, squad }) => ({ name, squad }));
-    return simulate(canvas, rooms, team);
+    return simulate(canvas, rooms, crew);
   });
 </script>
 
-<canvas bind:this={canvas} width="480" height="496" aria-hidden="true"></canvas>
+<canvas
+  bind:this={canvas}
+  width="480"
+  height="496"
+  aria-label={"Base patrol. " +
+    crew
+      .map(
+        (p) =>
+          p.name +
+          (p.squad
+            ? " (Squad Member)"
+            : p.selected
+              ? " (Player Character)"
+              : ""),
+      )
+      .join(", ")}
+>
+</canvas>
 
 <style>
   canvas {

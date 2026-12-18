@@ -1,12 +1,14 @@
 # AEGISCOM
 
-## Pixel station experiment
+## Enhance!! · 8-bit base
 
-Select **Simulate** beside the eye, or use the blocks icon on a phone or in fullscreen. Select **Base view** to return. Hide the labels with the eye to see more of the crew. In the VS Code preview you can also open [the station directly](http://127.0.0.1:15173/?view=station) after pressing F5.
+Select **Enhance!!** beside the eye to switch between the illustrated base and its 8-bit counterpart. On a phone or in fullscreen, use the blocks icon. Hide the room labels with the eye to see more of the crew. In the VS Code preview you can also open [the station directly](http://127.0.0.1:15173/?view=station) after pressing F5.
 
-The station reflects the current campaign. Upgrades bring in staff and power equipment. Damage sparks, inactive rooms close their shutters, and the lift visits decks with active rooms. Selected Operatives take turns on patrol. The animation runs locally and makes no changes to your campaign. Room buttons still edit your real save.
+All six core Operatives patrol the base. Enable the Operative Pack to add six more. Custom Operatives join when assigned to the team. Look for gold nameplates and a glow around your current team. Squad Members also wear gold armor and carry an **S** on their nameplate.
 
-![Pixel station with two Operatives and six developed divisions](docs/pixel-station.png)
+Upgrades power equipment and bring in staff. Damage sparks, inactive rooms close their shutters, and the lift visits decks with active rooms. The animation runs locally and makes no changes to your campaign. Room buttons still edit your real save.
+
+![The 8-bit base with twelve Operatives and two highlighted team members](docs/pixel-station.png)
 
 The experiment uses the [StarNet scene compositor](https://github.com/androoAGI/starnet/blob/9e6b45c9d78dc24815656131853732ffc798b7ee/frontend/app/worldrenderer.js) by Andrew Sims. The [vendored file](src/starnet/worldrenderer.js) changes the export to an ES module and retains the [MIT license](src/starnet/LICENSE). AEGISCOM supplies the original pixel scenery, equipment, crew sprites and patrol logic in [scene.ts](src/starnet/scene.ts). StarNet's desktop backend, model providers and agent tools are excluded. The station works offline and respects reduced motion.
 

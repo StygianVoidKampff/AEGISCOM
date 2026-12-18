@@ -1,9 +1,8 @@
-﻿import WorldRenderer, { type Entity } from "./worldrenderer";
+import { patrol, floors, type Walker, type Pose } from "./patrol";
+import WorldRenderer, { type Entity } from "./worldrenderer";
 
 type Room = { level: number; damaged: boolean; locked: boolean };
-type Member = { name: string; squad?: boolean };
 type Context = CanvasRenderingContext2D;
-const floors = [103, 226, 327, 430];
 const palette = [
   "#58e8ff",
   "#ffae53",
@@ -229,23 +228,36 @@ function operator(
   color: string,
   stride: number,
   flip: boolean,
-  member?: Member,
+  member?: Walker,
 ) {
   c.save();
   c.translate(round(x), round(y));
   if (flip) c.scale(-1, 1);
-  const { box, panel } = tools(c);
+  const { box, panel, glow } = tools(c);
+  const gold = "#ffd269";
+  if (member?.selected) {
+    glow(0, -11, 19, gold);
+    box(-8, 0, 16, 1, gold);
+    if (member.squad) {
+      c.shadowColor = gold;
+      c.shadowBlur = 4;
+      color = gold;
+    }
+  }
+  if (!member) c.scale(0.78, 0.78);
   box(-8, -1, 16, 3, "#050b15ab");
   for (const side of [-1, 1]) {
-    const foot = side * 3 + round(stride * 2) * side;
-    box(foot - 1, -7, 3, 6, "#141c2d");
-    box(foot - 1, -2, 4, 2, "#020712");
+    const foot = side * (1 + round(stride * 3));
+    const lift = side * stride > 0.4 ? 1 : 0;
+    box(foot - 1, -7, 3, 6 - lift, side < 0 ? "#141c2d" : "#213044");
+    box(foot - 1, -2 - lift, 4, 2, "#020712");
   }
+  c.translate(0, -round(Math.abs(stride)));
   panel(-5, -14, 10, 8, color);
   box(-3, -13, 6, 5, "#243245");
   box(0, -12, 2, 2, cyan);
-  panel(-7, -13, 4, 6);
-  panel(4, -13, 3, 6, color);
+  panel(-7 + round(stride), -13, 4, 6);
+  panel(4 - round(stride), -13, 3, 6, color);
   box(-5, -22, 10, 9, dark);
   panel(-4, -23, 9, 8, color);
   box(-3, -22, 6, 1, "#fff9");
@@ -253,25 +265,91 @@ function operator(
   box(0, -19, 5, 2, "#9affff");
   box(-6, -20, 2, 4, steel);
   if (member) {
-    if (flip) c.scale(-1, 1);
-    c.textAlign = "center";
-    c.font = "bold 8px monospace";
-    const tag = member.name.slice(0, 12).toUpperCase();
-    const w = Math.ceil(c.measureText(tag).width) + 6;
-    box(-w / 2, -36, w, 11, "#03111ef0");
-    c.fillStyle = member.squad ? "#ffd076" : "#b8faff";
-    c.fillText(tag, 0, -28);
+    c.shadowBlur = 0;
+    // Distinct field kits remain visible even when the suits turn gold.
+    const accent = member.suit;
+    box(-4, -22, 8, 2, accent);
+    switch (member.role) {
+      case "Combat Medic":
+        box(-8, -14, 6, 7, "#f3f8ff");
+        box(-7, -11, 4, 1, "#e43459");
+        box(-6, -13, 2, 5, "#e43459");
+        break;
+      case "Sniper":
+        box(-8, -25, 2, 17, edge);
+        box(-9, -21, 4, 3, dark);
+        box(-8, -25, 2, 2, accent);
+        break;
+      case "Team Leader":
+        box(-6, -26, 1, 8, edge);
+        box(-7, -27, 3, 2, cyan);
+        box(-5, -15, 11, 2, accent);
+        break;
+      case "Science Officer":
+        panel(-9, -18, 4, 10, steel);
+        box(-8, -17, 2, 7, cyan);
+        box(2, -20, 4, 3, accent);
+        break;
+      case "Assassin":
+        box(-6, -15, 11, 2, accent);
+        box(-10, -14, 6, 2, accent);
+        box(-12, -13 + round(stride), 3, 2, accent);
+        break;
+      case "Soldier":
+        panel(-9, -15, 6, 5, accent);
+        panel(3, -15, 6, 5, accent);
+        break;
+    }
+    if (member.selected) box(-4, -24, 9, 2, gold);
   }
   c.restore();
+}
+
+// Place the active team's badges first. Hide an off-duty label when two
+// patrols cross instead of printing two names on top of one another.
+function badges(ctx: Context, walkers: Pose[]) {
+  const used: { x: number; y: number; w: number }[] = [];
+  const { box } = tools(ctx);
+  ctx.font = "bold 8px monospace";
+  ctx.textAlign = "center";
+  for (const { x, y, member } of [...walkers].sort(
+    (a, b) => Number(b.member.selected) - Number(a.member.selected),
+  )) {
+    const text = (member.squad ? "S " : "") + member.tag;
+    const w = Math.ceil(ctx.measureText(text).width) + 6;
+    const start = round(Math.max(1, Math.min(479 - w, x - w / 2)));
+    const top = round(y) - 40;
+    const row = (
+      member.selected ? [top, top - 12, top - 24, top - 36] : [top]
+    ).find(
+      (r) =>
+        !used.some(
+          (b) =>
+            Math.abs(r - b.y) < 12 &&
+            start < b.x + b.w + 1 &&
+            start + w + 1 > b.x,
+        ),
+    );
+    if (row === undefined) continue;
+    used.push({ x: start, y: row, w });
+    box(start, row, w, 10, member.selected ? "#412b0b" : "#03111eda");
+    if (member.selected) box(start, row + 10, w, 1, "#ffcc57");
+    ctx.fillStyle = member.selected ? "#ffe499" : "#b6d4ed";
+    ctx.fillText(text, start + w / 2, row + 8);
+  }
 }
 
 export function simulate(
   canvas: HTMLCanvasElement,
   divisions: Room[],
-  team: Member[],
+  crew: Walker[],
 ) {
   const rooms = [
-    { level: 1 + team.length, locked: false, damaged: false },
+    {
+      level: 1 + crew.filter((p) => p.selected).length,
+      locked: false,
+      damaged: false,
+    },
     { level: 2, locked: false, damaged: false },
     ...divisions,
   ];
@@ -283,8 +361,9 @@ export function simulate(
   const renderer = WorldRenderer.create();
   const cache = { baseCv };
   const { box, panel, lamp, glow, stripe } = tools(ctx);
-  const floorsInUse = floors.filter(
-    (_, j) => rooms[j * 2].level || rooms[j * 2 + 1].level,
+  const route = patrol(
+    crew,
+    rooms.map((r) => r.level),
   );
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   let frame = 0,
@@ -359,7 +438,7 @@ export function simulate(
       for (let j = 0; j < Math.min(4, room.level); j++) {
         const a = x + [-70, 68, -49, 47][j];
         box(a - 3, y - 49 + 6 * (Math.floor(t * 3 + j) % 5), 6, 2, "#e6ffff");
-        if (i === 0 && team.length) continue;
+        if (j < route.occupancy[i]) continue;
         const phase = t * (0.48 + j * 0.06) + i + 2 * j;
         const walk = Math.cos(phase);
         const foot = y - 5 + (j % 2) * 6;
@@ -377,58 +456,30 @@ export function simulate(
         });
       }
     }
-    // One shuttle stop per active floor. The courier walks out to a working
-    // division and returns to the car before its next departure.
-    const stop = Math.floor(t / 10),
-      phase = t % 10;
-    const floor = floorsInUse[stop % floorsInUse.length];
-    const next = floorsInUse[(stop + 1) % floorsInUse.length];
-    const blend = (1 - Math.cos(Math.PI * Math.max(0, (phase - 7) / 3))) / 2;
-    const y = round(floor + (next - floor) * blend);
+    const { walkers, lift } = route.at(t);
+    const y = round(lift);
     panel(224, y - 29, 32, 35, "#48667b");
     box(227, y - 26, 26, 28, dark);
     for (let a = 0; a < 4; a++) box(228, y - 24 + a * 6, 24, 1, steel);
     lamp(228, y - 28, 24, cyan);
     stripe(224, y + 3, 32, "#ffa959");
-    const row = floors.indexOf(floor) * 2;
-    const right =
-      rooms[row + 1].level &&
-      (!rooms[row].level || Math.floor(stop / floorsInUse.length) % 2);
-    const travel = phase < 7 ? Math.min(1, phase / 2.9, (7 - phase) / 2.9) : 0;
-    const dx = (right ? 1 : -1) * travel * 101;
-    const courier = team.length
-      ? Math.floor(stop / floorsInUse.length) % team.length
-      : 0;
-    actors.push({
-      y: y + 2,
-      draw: (c) =>
-        operator(
-          c,
-          240 + dx,
-          y + 2,
-          "#f4c354",
-          travel > 0 && travel < 1 ? Math.sin(t * 13) : 0,
-          right ? phase > 3.5 : phase <= 3.5,
-          team[courier],
-        ),
-    });
-    team.forEach((person, j) => {
-      if (j === courier) return;
-      const x = 38 + j * 47 + Math.sin(t + j) * 8;
+    for (const { member, x, y, left, walking } of walkers) {
       actors.push({
-        y: 104,
+        y: y + 10,
         draw: (c) =>
           operator(
             c,
             x,
-            104,
-            person.squad ? "#e5a967" : cyan,
-            Math.sin(t * 8),
-            Math.cos(t + j) < 0,
+            y,
+            member.suit,
+            walking ? Math.sin(x * 0.34) : 0,
+            left,
+            member,
           ),
       });
-    });
+    }
     renderer.drawEntities(ctx, actors);
+    badges(ctx, walkers);
     renderer.finish();
   }
   function restart() {

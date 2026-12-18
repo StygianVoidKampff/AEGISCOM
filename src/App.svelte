@@ -468,16 +468,14 @@
   {@const label = fullscreen ? "Exit fullscreen" : "Enter fullscreen"}
   <div class="screenControls">
     <button
-      aria-label="Pixel station"
+      aria-label="Enhance!!"
       aria-pressed={simulation}
       title={simulation
         ? "Return to illustrated base"
-        : "Simulate base · Pixel station"}
+        : "Enhance!! · Switch to 8-bit graphics"}
       onclick={() => (simulation = !simulation)}
     >
-      <Blocks size={18} /><span class="wide">
-        {simulation ? "Base view" : "Simulate"}
-      </span>
+      <Blocks size={18} /><span class="wide"> Enhance!! </span>
     </button>
     {@render visibility()}
     <button aria-label={label} title={label} onclick={toggleScreen}>
@@ -856,6 +854,16 @@
       </section>
     </div>
     <footer class="row">
+      {#if simulation}
+        <a
+          class="starCredit"
+          href="https://github.com/androoAGI/starnet"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Powered by <b>StarNet</b>
+        </a>
+      {/if}
       <a
         href="#credits"
         onclick={(e) => {
