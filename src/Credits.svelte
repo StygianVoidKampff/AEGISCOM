@@ -28,7 +28,7 @@
     href="https://gamefound.com/en/projects/dark-horizon-games/earth-under-siege-flashpoint-reprint-and-nemesis-expansion/updates/6"
     target="_blank"
     rel="noreferrer"
-  >card sleeve reveal</a>. Mission titles from the Campaign Book.  The use of these assets is subject to their restrictions and explicitly not for commercial purposes.  The resources are included here with permission from the publisher.
+  >card sleeve reveal</a>. Mission titles, map diagrams, tile identifiers and enemy lists come from the Campaign Book v1.5.  The use of these assets is subject to their restrictions and explicitly not for commercial purposes.  The Operative artwork is included with permission from the publisher.
 </p>
 
 <a

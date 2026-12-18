@@ -1,4 +1,6 @@
-﻿import { tools, operator, cyan, dark } from "./pixels";
+import { enemyDisplay } from "../enemies";
+import { enemy } from "./enemy";
+import { tools, operator, cyan, dark } from "./pixels";
 import type { Pose } from "./patrol";
 
 type Context = CanvasRenderingContext2D;
@@ -201,37 +203,6 @@ function portal(c: Context, x: number, y: number, r: number, t: number) {
   }
 }
 
-// A three-legged sentry drops from the gate, unfolds and advances.
-function sentry(c: Context, x: number, y: number, t: number, scale: number) {
-  c.save();
-  c.translate(round(x), round(y));
-  c.scale(scale, scale);
-  const { box, glow } = tools(c);
-  box(-14, -1, 30, 3, "#0507198a");
-  for (let k = -1; k <= 1; k++) {
-    const bend = k * 13 + sin(t * 6 + k * 3) * 3;
-    for (let j = 0; j < 12; j++) {
-      box(bend * 0.6 + (j * bend) / 25, -13 - j * 0.36, 4, 4, "#261932");
-      box(bend + j * k * 0.27, -15 + j * 1.2, 3, 4, "#8d3558");
-      box(bend + j * k * 0.27, -16 + j * 1.2, 1, 2, "#ff8666");
-    }
-    box(bend - 1, -17, 5, 4, "#df486a");
-  }
-  box(-8, -22, 17, 14, "#280f2a");
-  box(-6, -26, 11, 16, "#af3154");
-  for (let i = 0; i < 5; i++) {
-    box(i * 2, -25 - i, 4, 10, "#681b43");
-    box(i * 2, -26 - i, 4, 2, "#ff7c64");
-  }
-  box(-11, -22, 12, 8, "#cb4051");
-  box(-12, -20, 10, 4, dark);
-  box(-12, -19, 7, 2, "#ffef97");
-  glow(-10, -18, 9, "#ff472f");
-  box(-10, -14, 2, 6, "#f8a483");
-  box(-6, -14, 2, 4, "#f8a483");
-  c.restore();
-}
-
 function barricade(c: Context, x: number, y: number, w: number) {
   const { box, panel, stripe } = tools(c);
   panel(x, y - 10, w, 12, "#34485c");
@@ -243,7 +214,10 @@ function barricade(c: Context, x: number, y: number, w: number) {
   }
 }
 
-export function encounter(canvas: HTMLCanvasElement) {
+export function encounter(canvas: HTMLCanvasElement, mission: string) {
+  const display = enemyDisplay(mission);
+  const solo = display.length === 1;
+  const spotter = !display.length || display.includes("Spotter Drones");
   const c = canvas.getContext("2d")!;
   const background = document.createElement("canvas");
   background.width = 1440;
@@ -283,7 +257,10 @@ export function encounter(canvas: HTMLCanvasElement) {
     }
   }
 
+  let started: number | undefined;
   return (t: number, walkers: Pose[], lift: number) => {
+    if (t) started ??= t;
+    const elapsed = t ? t - started! : 3;
     // Extend the skyline on wide displays without stretching the portal.
     c.setTransform(1, 0, 0, 1, (canvas.width - 480) / 2, 0);
     c.drawImage(background, -480, 0);
@@ -301,8 +278,9 @@ export function encounter(canvas: HTMLCanvasElement) {
     }
     // Moving searchlight. Scouts keep low in its sweep.
     const flight = (1 - cos(t * 0.46)) / 2;
-    const droneX = 235 - 136 * flight,
-      droneY = 43 - 22 * sin(PI * flight) + sin(t * 2) * 3;
+    // Without Spotters the searchlight stays fixed on the skyline.
+    const droneX = spotter ? 235 - 136 * flight : 116,
+      droneY = spotter ? 43 - 22 * sin(PI * flight) + sin(t * 2) * 3 : 25;
     const search = droneX + sin(t * 1.7) * 53;
     for (let j = 0; j < 72; j++) {
       const f = j / 72;
@@ -314,9 +292,15 @@ export function encounter(canvas: HTMLCanvasElement) {
         "#ff4a822d",
       );
     }
-    panel(droneX - 9, droneY - 3, 18, 3, "#9e335b");
-    panel(droneX - 4, droneY - 5, 8, 8, "#562855");
-    lamp(droneX - 2, droneY + 1, 5, "#ff3882");
+    if (spotter) {
+      panel(droneX - 9, droneY - 3, 18, 3, "#9e335b");
+      panel(droneX - 4, droneY - 5, 8, 8, "#562855");
+      lamp(droneX - 2, droneY + 1, 5, "#ff3882");
+    } else {
+      panel(112, 26, 8, 54);
+      panel(109, 21, 14, 8);
+      lamp(112, 26, 8, "#ff3882");
+    }
 
     const street = walkers.filter((p) => p.y < 6).sort((a, b) => a.y - b.y);
     const covering = street.some((p) => p.duty === "cover" && p.x < 100);
@@ -329,17 +313,30 @@ export function encounter(canvas: HTMLCanvasElement) {
           0,
         )
       : 0;
-    const lead = 370 - (43 * (1 - cos(t * 0.8))) / 2 + hit * 5;
-    sentry(c, lead, 94, t, 1);
-    const arrival = (t + 3) % 6;
-    const size = Math.min(1, arrival * 1.35, (6 - arrival) * 1.6);
-    sentry(
-      c,
-      396 - arrival * 10,
-      55 + Math.min(1, arrival / 2) ** 2 * 45,
-      t + 2,
-      0.78 * size,
-    );
+    // Each arrival takes the front line on the next cycle. A single
+    // boss has its own entrance and stays on the street without copies.
+    const count = display.length || 1;
+    const cycle = Math.floor(elapsed / 6) + count - 1;
+    const arrival = elapsed % 6;
+
+    const drop = Math.min(1, (elapsed + 0.8) / 2);
+    const lead = solo ? 396 - drop * 60 : 336 - arrival * 8 + hit * 5;
+    if (solo) {
+      enemy(c, display[0], lead, 55 + drop ** 2 * 45, t, drop * 1.25);
+    } else {
+      c.save();
+      c.globalAlpha = Math.min(1, (6 - arrival) * 1.6);
+      enemy(c, display[cycle % count], lead, 100, t, 1);
+      c.restore();
+      enemy(
+        c,
+        display[(cycle + 1) % count],
+        396 - arrival * 10,
+        55 + Math.min(1, arrival / 2) ** 2 * 45,
+        t,
+        Math.min(1, arrival * 1.35),
+      );
+    }
     for (let i = 0; i < 12; i++)
       box(366 + sin(i * 17 + t) * 21, 98 + (i % 5), 9, 1, "#49cbff55");
 

@@ -686,6 +686,14 @@ dialog {
   color: inherit;
   max-height: 90dvh;
 }
+dialog:has(> .warRoom) {
+  width: min(720px, 94%);
+}
+@media (min-width: 900px) {
+  dialog:has(> .warRoom .mapPanel:not(:empty)) {
+    width: min(1320px, 94%);
+  }
+}
 dialog::backdrop {
   background: #010811bb;
   backdrop-filter: blur(5px);
@@ -1211,6 +1219,25 @@ dialog:has(.roster) {
 .online .caption {
   bottom: 2%;
   max-width: 98%;
+}
+.peaceSign {
+  position: absolute;
+  top: 12%;
+  right: 7%;
+  transform: rotate(2deg);
+  font: 600 clamp(5px, 1.05cqw, 11px)/1 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  white-space: nowrap;
+  color: #30251d;
+  background: #c2af87;
+  padding: .22em .55em;
+  border: 1px solid #271e16;
+  outline: 1px solid #70553d;
+  outline-offset: -3px;
+  box-shadow: 0 2px 2px #0009;
+  opacity: .82;
+  pointer-events: none;
 }
 .projection {
   position: absolute;

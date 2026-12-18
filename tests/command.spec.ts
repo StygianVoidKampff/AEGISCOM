@@ -214,6 +214,8 @@ test("fullscreen labels and mission lineups preserve roles and attempt snapshots
   await portrait.dblclick();
   await expect(portrait).toHaveClass(/squad/);
   await click("War Room");
+  const squad = page.getByRole("list", { name: "Mission squad" });
+  await expect(squad.locator(".portrait.squad")).toHaveAttribute("data-art", "kyle");
   await page.locator(".draws summary").click();
   await page.getByLabel(/Armed Escort/).check();
   await click("Record failure");
@@ -232,12 +234,16 @@ test("fullscreen labels and mission lineups preserve roles and attempt snapshots
   await click("Save team");
   await page.reload();
   await click("War Room");
+  await expect(squad.locator(".portrait")).toHaveCount(2);
+  await expect(squad.locator(".portrait.squad")).toHaveAttribute("data-art", "oscar");
   await click("Record failure");
   await portrait.dblclick();
   await click("War Room");
   await page
     .locator("dialog select")
     .selectOption({ label: "Mission 1 · Counter-Strike" });
+  await expect(squad.locator(".portrait")).toHaveCount(1);
+  await expect(squad.locator(".portrait.squad")).toHaveAttribute("data-art", "kyle");
   await click("Select mission");
   await special();
   await expect(page.locator(".lineup .squad")).toHaveCount(2);

@@ -574,6 +574,7 @@
           aria-describedby="missionProjection"
           onclick={() => open("War Room")}
         >
+          <span class="peaceSign" aria-hidden="true">No fighting</span>
           <span
             id="missionProjection"
             class="projection"

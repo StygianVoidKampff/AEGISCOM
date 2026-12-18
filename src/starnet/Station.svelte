@@ -14,7 +14,7 @@
       damaged: r.damage.slice(0, cap(campaign)).includes(true),
       locked: !r.open,
     }));
-    return simulate(canvas, rooms, crew, surface);
+    return simulate(canvas, rooms, crew, surface, campaign.next);
   });
 </script>
 
