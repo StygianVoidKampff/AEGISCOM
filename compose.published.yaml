@@ -1,0 +1,6 @@
+services:
+  aegiscom:
+    image: ghcr.io/stygianvoidkampff/aegiscom:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4177:8080"
