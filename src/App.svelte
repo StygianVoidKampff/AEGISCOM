@@ -66,6 +66,7 @@
   import BaseCore from "./BaseCore.svelte";
   import RoomActivity from "./RoomActivity.svelte";
   import Station from "./starnet/Station.svelte";
+  let surface = $state<HTMLCanvasElement>();
   let simulation = $state(
     new URLSearchParams(location.search).get("view") === "station",
   );
@@ -523,8 +524,17 @@
         {error}<button onclick={exportFile}>Export</button>
       </div>{/if}
 
+    {#if simulation}
+      <canvas
+        class="surface"
+        bind:this={surface}
+        width="480"
+        height="120"
+        aria-label="Surface encounter. Operatives sneak between barricades under covering fire as aliens emerge from a portal."
+      ></canvas>
+    {/if}
     <div class="station" class:simulation>
-      {#if simulation}<Station campaign={c} />{/if}
+      {#if simulation && surface}<Station campaign={c} {surface} />{/if}
       <section class="commandDeck" aria-label="Command deck">
         <BaseCore
           {identity}

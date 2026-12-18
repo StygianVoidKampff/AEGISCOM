@@ -6,9 +6,11 @@ Select **Enhance!!** beside the eye to switch between the illustrated base and i
 
 All six core Operatives patrol the base. Enable the Operative Pack to add six more. Custom Operatives join when assigned to the team. Look for gold nameplates and a glow around your current team. Squad Members also wear gold armor and carry an **S** on their nameplate.
 
+Follow the lift up to street level. Two scouts slip between barricades and cloak under a drone’s searchlight while a third Operative fires at aliens emerging from a portal. The crew rotates between surface duty and the underground decks. Gold markers identify the current team on the street.
+
 Upgrades power equipment and bring in staff. Damage sparks, inactive rooms close their shutters, and the lift visits decks with active rooms. The animation runs locally and makes no changes to your campaign. Room buttons still edit your real save.
 
-![The 8-bit base with twelve Operatives and two highlighted team members](docs/pixel-station.png)
+![The 8-bit base with Operatives fighting above the command deck](docs/pixel-station.png)
 
 The experiment uses the [StarNet scene compositor](https://github.com/androoAGI/starnet/blob/9e6b45c9d78dc24815656131853732ffc798b7ee/frontend/app/worldrenderer.js) by Andrew Sims. The [vendored file](src/starnet/worldrenderer.js) changes the export to an ES module and retains the [MIT license](src/starnet/LICENSE). AEGISCOM supplies the original pixel scenery, equipment, crew sprites and patrol logic in [scene.ts](src/starnet/scene.ts). StarNet's desktop backend, model providers and agent tools are excluded. The station works offline and respects reduced motion.
 
