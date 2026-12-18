@@ -69,10 +69,16 @@ jobs:
           TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           image=$(head -n1 <<< "$TAGS")
-          docker run --detach --name aegiscom -p 127.0.0.1:4177:8080 "$image"
-          trap 'docker rm -f aegiscom' EXIT
-          curl --fail --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:4177/ | grep -q AEGISCOM
-          curl --fail http://127.0.0.1:4177/licenses.txt -o /dev/null
+          docker run --detach --name aegiscom --health-interval=2s -p 127.0.0.1:4177:8080 "$image"
+          trap 'docker logs aegiscom; docker rm -f aegiscom' EXIT
+          for attempt in {1..30}; do
+            status=$(docker inspect --format '{{.State.Health.Status}}' aegiscom)
+            if [[ "$status" == healthy ]]; then break; fi
+            sleep 1
+          done
+          test "$status" = healthy
+          curl -fsS http://127.0.0.1:4177/ | grep -q AEGISCOM
+          curl -fsS http://127.0.0.1:4177/licenses.txt -o /dev/null
       - uses: docker/login-action@v4
         with:
           registry: ghcr.io
